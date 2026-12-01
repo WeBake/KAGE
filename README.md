@@ -128,11 +128,32 @@ Tab **Scrim**: rekod scrim dalaman, scrim luar atau custom tapisan, iaitu skor d
 
 ## IGN pelajar
 
-Pelajar boleh tukar **IGN** sendiri di tab Utama (butang **IGN** di sebelah nama), sebab IGN boleh berubah dalam game. **ID game, nama, IC dan maklumat lain dikunci**: hanya superadmin boleh ubah. XP, scrim, kehadiran dan pertandingan terikat pada ID ahli, jadi sejarah tak hilang. Setiap pertukaran direkod dalam log audit (IGN lama → baharu). IGN tak boleh sama dengan ahli lain dalam divisyen yang sama.
+Pelajar boleh tukar **IGN** sendiri di tab Utama (butang **Profil** di sebelah nama), sebab IGN boleh berubah dalam game. **ID game, nama, IC dan maklumat lain dikunci**: hanya superadmin boleh ubah. XP, scrim, kehadiran dan pertandingan terikat pada ID ahli, jadi sejarah tak hilang. Setiap pertukaran direkod dalam log audit (IGN lama → baharu). IGN tak boleh sama dengan ahli lain dalam divisyen yang sama.
 
 ## Data & PDPA (pembersihan automatik)
 
 Tab **Data & PDPA** (superadmin): tetapkan tempoh simpanan (alumni 12 bulan, permohonan 6 bulan, fail SS 12 bulan) dan lihat apa yang tamat tempoh. **Bersihkan sekarang** untuk jalankan manual, atau aktifkan automatik melalui menu Sheet **KAGE → Aktifkan pembersihan data automatik** (setiap hari ~3 pagi). Tarikh alumni direkod automatik bila status jadi Alumni atau semasa naik tingkatan.
+
+## Emel keputusan permohonan
+
+Bila superadmin **Terima** atau **Tolak** permohonan, boleh pilih untuk hantar emel makluman kepada pemohon (jika emel diisi dalam borang). Emel dihantar dari akaun Google pemilik Sheet (had harian Gmail: ~100 untuk akaun peribadi, ~1,500 untuk Google Workspace). Templat emel boleh diubah di tab **Tetapan** dengan pemboleh ubah `{NAMA} {IGN} {DIVISYEN} {ID} {PORTAL}`. **Kata laluan tidak pernah dihantar melalui emel**; ia diberi oleh guru secara peribadi.
+
+## Kewangan kelab
+
+Tab **Kewangan** (superadmin sahaja): rekod pendapatan & perbelanjaan ikut kategori (peruntukan sekolah, yuran, hadiah, penaja, jersi, yuran penyertaan, pengangkutan dll), lampirkan gambar resit, pautkan kepada pelajar atau pertandingan. Ringkasan tahunan: baki awal, masuk, keluar, baki semasa, carta ikut kategori, dan eksport CSV untuk laporan.
+- **Yuran ahli**: tetapkan jumlah yuran tahunan di tab Tetapan. Senarai siapa dah bayar / baki dengan butang **Rekod bayar**. Pelajar nampak status yuran sendiri di portal.
+
+## Sijil penyertaan & pencapaian
+
+- **Admin**: tab Pertandingan → Peserta → **Jana sijil PDF**. Satu PDF untuk semua peserta berstatus **Selesai**, satu muka setiap pelajar, sedia untuk dicetak.
+- **Pelajar**: tab Pertandingan → Rekod saya → **Sijil**. Muat turun sijil sendiri.
+- Kedudukan Juara / Naib Johan / Ketiga / Keempat / Top 8 dapat **Sijil Pencapaian** (dengan medal untuk 1–3); lain-lain **Sijil Penyertaan**.
+- Setiap sijil ada **kod unik + QR** ke `sahkan.html` untuk semak ketulenan. Laman pengesahan memaparkan nama yang disorok sebahagian sahaja (PDPA).
+- Penandatangan & jawatan: tab **Tetapan**.
+
+## Profil game pelajar
+
+Pelajar boleh kemas kini **IGN** dan **rank tertinggi** sendiri (butang **Profil** di tab Utama). ID game dikunci. Setiap perubahan direkod dalam log audit.
 
 ## Gamifikasi
 

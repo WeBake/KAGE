@@ -5,7 +5,7 @@
  */
 (function (G) {
   'use strict';
-  var KEY = 'kage_demo_db_v8';
+  var KEY = 'kage_demo_db_v9';
   var db = null;
 
   function load() {
@@ -192,6 +192,7 @@
       };
     }
   };
+  G.MailApp = { sent: [], sendEmail: function (o) { G.MailApp.sent.push(o); } };
   G.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: function (s) { return { s: s, setMimeType: function () { return this; } }; } };
 
   G.KAGE_DEMO = {

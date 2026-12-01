@@ -161,6 +161,22 @@
     G.saveScrim_({ data: { Tarikh: d(-10), Divisyen: 'PUBG', Jenis: 'Scrim luar', PasukanA: 'KAGE Squad PUBG', PasukanB: 'Lobi scrim daerah', Kedudukan: '2', JumlahPasukan: '26' },
       players: [{ StudentID: 'KG0011', Pihak: 'A', Hero: 'M416', K: '2', D: '842', A: '1' }, { StudentID: 'KG0012', Pihak: 'A', Hero: 'Kar98k', K: '4', D: '875', A: '2', MVP: 'Ya' }, { StudentID: 'KG0013', Pihak: 'A', K: '3', D: '318', A: '2' }] }, { u: 'PENGURUS', role: 'admin' });
 
+    // Kewangan (rekaan, ikut struktur portfolio)
+    G.upsert_('Tetapan', { Kunci: 'YURAN_TAHUNAN', Nilai: '20' });
+    var yr2 = d(0).slice(0, 4), sa3 = { u: 'SUPERADMIN', role: 'superadmin' };
+    [[(Number(yr2) - 1) + '-12-31', 'Masuk', 'Peruntukan sekolah', 'Baki dibawa (GEMPAK & jualan baju)', '486'],
+      [yr2 + '-01-15', 'Masuk', 'Peruntukan sekolah', 'Peruntukan kokurikulum', '300'],
+      [yr2 + '-03-02', 'Masuk', 'Sumbangan / penaja', 'Sumbangan PIBG', '500'],
+      [yr2 + '-08-31', 'Masuk', 'Hadiah pertandingan', 'Hadiah OEC Cup S1 (tempat ke-3)', '150'],
+      [yr2 + '-04-10', 'Keluar', 'Jersi / pakaian', 'Jersi kelab 10 helai', '350'],
+      [yr2 + '-08-20', 'Keluar', 'Yuran penyertaan', 'Yuran OEC Cup S1', '30'],
+      [yr2 + '-08-31', 'Keluar', 'Pengangkutan', 'Grab ke venue OEC Cup', '45.50']]
+      .forEach(function (t) { G.saveTx_({ data: { Tarikh: t[0], Jenis: t[1], Kategori: t[2], Perkara: t[3], Jumlah: t[4], Kaedah: 'Tunai' } }, sa3); });
+    ['KG0001', 'KG0002', 'KG0003', 'KG0004', 'KG0011'].forEach(function (sid) {
+      G.saveTx_({ data: { Tarikh: yr2 + '-02-01', Jenis: 'Masuk', Kategori: 'Yuran ahli', Perkara: 'Yuran ahli ' + yr2, Jumlah: '20', StudentID: sid, Kaedah: 'Tunai' } }, sa3);
+    });
+    G.upsert_('Permohonan', { AppID: 'AP-DEMO0', Email: 'aiman.contoh@contoh.edu.my' });
+
     // Alumni lama untuk demo pembersihan PDPA
     G.upsert_('Pelajar', { StudentID: 'KG0099', NamaPenuh: 'ALUMNI CONTOH BIN LAMA', Divisyen: 'MLBB', IGN: 'OldBoy', Status: 'Alumni', TarikhAlumni: d(-420), Tingkatan: '5', ConsentIbuBapa: 'Ya' });
 

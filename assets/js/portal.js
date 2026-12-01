@@ -398,20 +398,28 @@
   function changeIGN() {
     var me = ST.d.me;
     openForm({
-      title: 'Tukar IGN', data: { IGN: me.IGN }, saveText: 'Simpan IGN',
-      fields: [{ k: 'IGN', l: 'IGN baharu (nama dalam game)', req: 1, full: 1, hint: 'Tukar bila anda tukar nama dalam game. XP, rekod scrim dan pertandingan kekal.' }],
+      title: 'Profil game', data: { IGN: me.IGN, RankTertinggi: me.RankTertinggi }, saveText: 'Simpan',
+      fields: [{ k: 'IGN', l: 'IGN (nama dalam game)', req: 1, full: 1, hint: 'Tukar bila anda tukar nama dalam game. XP, rekod scrim dan pertandingan kekal.' },
+        { k: 'RankTertinggi', l: 'Rank tertinggi', t: 'select', full: 1, o: [''].concat((CFG.GAMES[me.Divisyen] || CFG.GAMES.MLBB).ranks.slice().reverse()), hint: 'Kemas kini bila anda naik rank. Jujur ya, jurulatih akan semak dengan profil game anda.' }],
       extra: function () {
         return '<div class="full note small" style="margin-bottom:12px"><b>' + esc(gameName(me.Divisyen)) + '</b> · ID game: <b>' + esc(me.GameID || '-') + '</b> ' + ic('lock') +
           '<br><span class="muted">ID game tidak boleh ditukar sendiri. Jika salah, hubungi guru penasihat.</span></div>';
       },
       onSave: async function (v) {
-        var r = await A.call('UPDATE_MY_IGN', { ign: v.IGN });
-        if (!r.sama) {
-          var sess = A.session();
-          A.setSession({ token: sess.token, role: sess.role, name: r.IGN });
-          ST.name = r.IGN; setWho();
-          toast('IGN ditukar kepada ' + r.IGN);
+        var done = [];
+        if (v.IGN !== me.IGN) {
+          var r = await A.call('UPDATE_MY_IGN', { ign: v.IGN });
+          if (!r.sama) {
+            var sess = A.session();
+            A.setSession({ token: sess.token, role: sess.role, name: r.IGN });
+            ST.name = r.IGN; setWho(); done.push('IGN: ' + r.IGN);
+          }
         }
+        if (v.RankTertinggi && v.RankTertinggi !== me.RankTertinggi) {
+          var rr = await A.call('UPDATE_MY_RANK', { rank: v.RankTertinggi });
+          if (!rr.sama) done.push('Rank: ' + rr.RankTertinggi);
+        }
+        if (done.length) toast('Dikemas kini. ' + done.join(' · '));
         loadStudent(true);
       }
     });
@@ -493,6 +501,13 @@
     }).join('') + '</div>';
   }
 
+  function feeBanner(y) {
+    if (!y) return '';
+    var baki = Math.max(0, y.jumlah - y.dibayar);
+    if (!baki) return '<div class="banner ok" style="margin-top:12px;padding:10px 16px"><span class="ico">' + ic('check') + '</span><div class="small" style="padding-top:4px"><b>Yuran ' + esc(y.tahun) + ' selesai</b> (RM' + esc(y.dibayar.toFixed(2)) + '). Terima kasih.</div></div>';
+    return '<div class="banner bad" style="margin-top:12px;padding:10px 16px;background:#fff7ec;border-color:#fbcf98"><span class="ico" style="color:var(--ort)">' + ic('alert') + '</span><div class="small" style="padding-top:4px"><b>Yuran kelab ' + esc(y.tahun) + ': baki RM' + esc(baki.toFixed(2)) + '</b> daripada RM' + esc(y.jumlah.toFixed(2)) + '. Jelaskan kepada guru penasihat atau bendahari.</div></div>';
+  }
+
   function penaltyBanner(list) {
     if (!list || !list.length) return '';
     return '<div class="banner bad" style="margin-top:12px"><span class="ico">' + ic('alert') + '</span><div><h4>Penalti akademik</h4><ul style="margin:6px 0 0;padding-left:18px">' +
@@ -514,7 +529,7 @@
       '<div class="card player glow">' + gwm(me.Divisyen, 'wm-hero') +
       avatar(me.Divisyen, me.IGN || initials, me.foto, 104) +
       '<div><div class="small muted">Assalamualaikum, ' + esc(firstName.charAt(0) + firstName.slice(1).toLowerCase()) + '</div>' +
-      '<div class="row" style="flex-wrap:nowrap;gap:10px"><div class="ign">' + esc(me.IGN || me.StudentID) + '</div><button class="btn dark xs" data-ign title="Tukar IGN" style="--c:rgba(255,255,255,.14)">' + ic('edit') + ' IGN</button></div>' +
+      '<div class="row" style="flex-wrap:nowrap;gap:10px"><div class="ign">' + esc(me.IGN || me.StudentID) + '</div><button class="btn dark xs" data-ign title="Kemas kini IGN & rank" style="--c:rgba(255,255,255,.14)">' + ic('edit') + ' Profil</button></div>' +
       '<div class="row" style="margin-top:8px"><span class="chip or">' + esc(gameName(me.Divisyen)) + '</span><span class="chip">' + esc(me.Role || 'Role belum ditetapkan') + '</span><span class="chip gold">' + esc(me.RankTertinggi || '—') + '</span></div>' +
       '<div class="xpbar"><i style="width:' + (pct * 100).toFixed(1) + '%"></i></div>' +
       '<div class="small muted" style="margin-top:6px">' + (lv.next ? '<b style="color:var(--text)">' + (lv.nextMin - s.xp) + ' XP</b> lagi untuk naik ke <b style="color:var(--or)">' + esc(lv.next) + '</b>' : 'Tahap tertinggi dicapai. Anda bayang paling gelap di KAGE.') + '</div></div>' +
@@ -529,7 +544,7 @@
       tile('trophy', s.tourSelesai, 'Pertandingan', s.podium + ' kali podium') +
       '</div>' +
 
-      '<div style="margin-top:16px">' + eligibilityBanner(d.eligibility) + '</div>' + penaltyBanner(s.penalti) +
+      '<div style="margin-top:16px">' + eligibilityBanner(d.eligibility) + '</div>' + penaltyBanner(s.penalti) + feeBanner(d.yuran) +
 
       '<div class="grid g2" style="margin-top:16px">' +
       '<div>' + '<div class="sec-title" style="margin-top:6px"><h2>Pertandingan seterusnya</h2></div>' + (next ? tourCard(next) : '<div class="empty">Belum ada pertandingan dibuka untuk divisyen anda. Pantau hebahan.</div>') + '</div>' +
@@ -633,7 +648,8 @@
         var md = MEDAL[h.Kedudukan];
         return '<div class="card ach"><div class="medal ' + (md ? md[0] : 'plain') + '" style="width:58px;height:58px;font-size:28px">' + (md ? md[1] : ic('flag')) + '</div>' +
           '<div style="flex:1"><b>' + esc(h.Nama) + '</b><div class="small muted">' + esc(fmtD(h.TarikhMula)) + ' · ' + esc(h.Jenis) + (h.Pasukan ? ' · ' + esc(h.Pasukan) : '') + '</div></div>' +
-          '<div style="text-align:right">' + (h.Kedudukan ? '<b style="color:var(--ort)">' + esc(h.Kedudukan) + '</b>' : statusChip(h.Status)) + (h.Skor ? '<div class="small muted">' + esc(h.Skor) + '</div>' : '') + '</div></div>';
+          '<div style="text-align:right">' + (h.Kedudukan ? '<b style="color:var(--ort)">' + esc(h.Kedudukan) + '</b>' : statusChip(h.Status)) + (h.Skor ? '<div class="small muted">' + esc(h.Skor) + '</div>' : '') +
+          (h.kodSijil ? '<button class="btn xs" data-sijil="' + esc(h.kodSijil) + '" style="margin-top:6px">' + ic('down') + ' Sijil</button>' : '') + '</div></div>';
       }).join('') + '</div>' : '<div class="empty">Belum ada rekod. Pertandingan pertama anda sedang menunggu.</div>');
   }
 
@@ -733,6 +749,17 @@
       var op = t.closest('[data-open]');
       if (op) { var im = op.querySelector('img'); lightbox(op.dataset.open, im ? im.alt : '', im && im.src.indexOf('data:') === 0 ? im.src : ''); return; }
       if (t.closest('[data-ign]')) return changeIGN();
+      var sj = t.closest('[data-sijil]');
+      if (sj) {
+        var h = ST.d.history.filter(function (x) { return x.kodSijil === sj.dataset.sijil; })[0];
+        var me = ST.d.me;
+        await busy(sj, function () {
+          return window.KageSijil.generate([{ nama: me.NamaPenuh, ign: me.IGN, divisyen: h.Divisyen || me.Divisyen, kedudukan: h.Kedudukan, pasukan: h.Pasukan, kod: h.kodSijil }],
+            { Nama: h.Nama, TarikhMula: h.TarikhMula, Lokasi: h.Lokasi, Divisyen: h.Divisyen || me.Divisyen }, ST.d.sijil, 'Sijil_' + h.Nama + '_' + me.IGN);
+        });
+        toast('Sijil dimuat turun');
+        return;
+      }
       var chk = t.closest('[data-checkin]');
       if (chk && chk.dataset.checkin) { doCheckIn(chk.dataset.checkin, view.querySelector('[data-kod]').value, chk); return; }
       var g = t.closest('[data-goto]');
@@ -799,7 +826,7 @@
     var tabs = [['ringkasan', 'Ringkasan', 'home']];
     if (isSuper()) tabs.push(['pelajar', 'Pelajar', 'users'], ['permohonan', 'Permohonan', 'plus', a.permohonanBaru]);
     tabs.push(['pertandingan', 'Pertandingan', 'trophy', pendMinat], ['latihan', 'Latihan', 'target', pendSS], ['kehadiran', 'Kehadiran', 'cal'], ['scrim', 'Scrim', 'sword'], ['pasukan', 'Pasukan', 'users'], ['sekatan', 'Sekatan', 'lock'], ['organisasi', 'Organisasi', 'flag'], ['galeri', 'Galeri', 'image']);
-    if (isSuper()) tabs.push(['akademik', 'Akademik', 'chart'], ['pdpa', 'Data & PDPA', 'shield'], ['pengguna', 'Pengguna', 'key'], ['audit', 'Audit', 'list']);
+    if (isSuper()) tabs.push(['kewangan', 'Kewangan', 'chart'], ['akademik', 'Akademik', 'chart'], ['tetapan', 'Tetapan', 'edit'], ['pdpa', 'Data & PDPA', 'shield'], ['pengguna', 'Pengguna', 'key'], ['audit', 'Audit', 'list']);
     root.innerHTML = '<div class="wrap"><nav class="tabs">' + tabs.map(function (t) {
       return '<button data-tab="' + t[0] + '" class="' + (ST.tab === t[0] ? 'on' : '') + '">' + ic(t[2]) + esc(t[1]) + (t[3] ? '<span class="cnt">' + t[3] + '</span>' : '') + '</button>';
     }).join('') + '</nav><main class="app" id="view"></main></div>';
@@ -809,7 +836,7 @@
     };
     var onTab = root.querySelector('.tabs .on'); if (onTab && onTab.scrollIntoView) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     var view = document.getElementById('view');
-    var fn = { ringkasan: aRingkasan, pelajar: aPelajar, pertandingan: aPertandingan, latihan: aLatihan, pasukan: aEntity, sekatan: aEntity, organisasi: aEntity, akademik: aAkademik, permohonan: aPermohonan, kehadiran: aKehadiran, scrim: aScrim, pdpa: aPdpa, galeri: aGaleri, pengguna: aPengguna, audit: aAudit }[ST.tab];
+    var fn = { ringkasan: aRingkasan, pelajar: aPelajar, pertandingan: aPertandingan, latihan: aLatihan, pasukan: aEntity, sekatan: aEntity, organisasi: aEntity, akademik: aAkademik, permohonan: aPermohonan, kehadiran: aKehadiran, scrim: aScrim, pdpa: aPdpa, kewangan: aKewangan, tetapan: aTetapan, galeri: aGaleri, pengguna: aPengguna, audit: aAudit }[ST.tab];
     Promise.resolve(fn(view)).then(function () { hydrate(view); });
   }
 
@@ -1129,6 +1156,7 @@
     var inIds = ps.map(function (p) { return p.StudentID; });
     var pool = a.students.filter(function (s) { return s.Status !== 'Alumni' && inIds.indexOf(s.StudentID) < 0 && (t.Divisyen === 'SEMUA' || s.Divisyen === t.Divisyen); });
     var m = modal('Peserta · ' + t.Nama, '' +
+      '<div class="row" style="margin-bottom:8px"><button class="btn green sm" data-cert>' + ic('down') + ' Jana sijil PDF (semua peserta selesai)</button><span class="small muted">Status <b>Selesai</b> sahaja. Kedudukan podium dapat Sijil Pencapaian, lain-lain Sijil Penyertaan.</span></div>' +
       (isSuper() ? '<div class="row" style="margin-bottom:12px"><button class="btn sm" data-x="csv">' + ic('down') + ' CSV pendaftaran</button><button class="btn dark sm" data-x="tsv">' + ic('copy') + ' Salin untuk Google Sheet / borang</button><label class="small"><input type="checkbox" data-incl> termasuk yang masih "Minat"</label></div>' : '<p class="small muted">Eksport data peribadi untuk pendaftaran hanya untuk superadmin.</p>') +
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pemain</th><th>Layak</th><th>Status</th><th>Kedudukan</th><th>Skor / catatan</th><th>Pasukan</th><th></th></tr></thead><tbody>' +
       (ps.length ? ps.map(function (p) {
@@ -1159,6 +1187,21 @@
         if (!ids.length) return toast('Pilih sekurang-kurangnya seorang', true);
         await busy(tg.closest('[data-addp]'), function () { return A.call('ADD_PENYERTAAN', { tournId: tid, studentIds: ids }); });
         toast('Ditambah'); m.close(); await refresh(); peserta(tid); return;
+      }
+      var ce = tg.closest('[data-cert]');
+      if (ce) {
+        var cr = await busy(ce, function () { return A.call('CERTS', { tournId: tid }); });
+        if (!cr.list.length) return toast('Tiada peserta berstatus Selesai. Kemas kini status & kedudukan dahulu.', true);
+        var old = ce.innerHTML;
+        ce.disabled = true;
+        try {
+          await window.KageSijil.generate(cr.list.map(function (p) { return { nama: p.NamaPenuh, ign: p.IGN, divisyen: p.Divisyen, kedudukan: p.Kedudukan, pasukan: p.Pasukan, kod: p.kod }; }),
+            cr.tour, { penandatangan: cr.penandatangan, jawatan: cr.jawatan }, 'Sijil_' + cr.tour.Nama,
+            function (i, n) { ce.textContent = 'Menjana ' + i + '/' + n + '...'; });
+          toast(cr.list.length + ' sijil dijana');
+        } catch (er) { toast(er.message, true); }
+        finally { ce.disabled = false; ce.innerHTML = old; }
+        return;
       }
       var x = tg.closest('[data-x]');
       if (x) {
@@ -1586,6 +1629,7 @@
           '<dt>Tel</dt><dd>' + esc(x.TelPelajar || '-') + ' · ibu bapa ' + esc(x.TelIbuBapa) + '</dd>' + (x.Email ? '<dt>Emel</dt><dd>' + esc(x.Email) + '</dd>' : '') + '<dt>Mohon</dt><dd>' + esc(fmtD(x.Tarikh)) + '</dd></dl>' +
           (x.Sebab ? '<div class="note small">' + esc(x.Sebab) + '</div>' : '') +
           (x.Catatan ? '<div class="small muted" style="margin-top:6px">Catatan: ' + esc(x.Catatan) + '</div>' : '') +
+          (x.EmelDihantar ? '<div class="small" style="margin-top:6px;color:var(--green)">' + ic('check') + ' Emel dihantar ' + esc(fmtD(x.EmelDihantar)) + '</div>' : '') +
           '<div class="row" style="margin-top:12px">' +
           (x.FileSS ? '<button class="btn dark xs" data-ss="' + esc(x.AppID) + '">' + ic('eye') + ' SS profil</button>' : '') +
           (x.Status === 'Diterima' ? '<span class="chip green">Ahli ' + esc(x.StudentID) + '</span>' :
@@ -1608,7 +1652,22 @@
         return;
       }
       var st = t.closest('[data-st]');
-      if (st) { await busy(st, function () { return A.call('SET_APPLICATION', { id: st.dataset.id, Status: st.dataset.st }); }); toast('Dikemas kini'); refresh(); return; }
+      if (st) {
+        var ap = list.filter(function (z) { return z.AppID === st.dataset.id; })[0];
+        if (st.dataset.st === 'Ditolak') {
+          var mm = modal('Tolak permohonan ' + ap.IGN + '?', '<p class="small">Permohonan akan ditanda Ditolak.</p>' +
+            (ap.Email ? '<label class="row small" style="flex-wrap:nowrap;cursor:pointer"><input type="checkbox" data-em checked> Hantar emel makluman kepada ' + esc(ap.Email) + '</label>' : '<p class="small muted">Tiada emel pemohon. Maklumkan melalui telefon ibu bapa (' + esc(ap.TelIbuBapa) + ').</p>') +
+            '<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn dark sm" data-n>Batal</button><button class="btn red sm" data-y>Tolak</button></div>');
+          mm.body.querySelector('[data-n]').onclick = mm.close;
+          mm.body.querySelector('[data-y]').onclick = async function () {
+            var em = mm.body.querySelector('[data-em]');
+            var r = await busy(this, function () { return A.call('SET_APPLICATION', { id: ap.AppID, Status: 'Ditolak', hantarEmel: !!(em && em.checked), portalUrl: location.href.split('?')[0] }); });
+            mm.close(); toast('Ditolak' + (r.emel ? (r.emel.sent ? '. Emel dihantar.' : '. Emel tidak dihantar: ' + r.emel.sebab) : ''), r.emel && !r.emel.sent); aPermohonan(view);
+          };
+          return;
+        }
+        await busy(st, function () { return A.call('SET_APPLICATION', { id: st.dataset.id, Status: st.dataset.st }); }); toast('Dikemas kini'); refresh(); return;
+      }
       var nt = t.closest('[data-note]');
       if (nt) {
         var x = list.filter(function (y) { return y.AppID === nt.dataset.note; })[0];
@@ -1618,16 +1677,18 @@
       if (ac) {
         var y = list.filter(function (z) { return z.AppID === ac.dataset.acc; })[0];
         return openForm({
-          title: 'Terima ' + y.IGN + ' sebagai ahli', data: { Kelas: y.Kelas, Tingkatan: y.Tingkatan, ConsentIbuBapa: 'Tidak' }, saveText: 'Terima & jana akaun',
+          title: 'Terima ' + y.IGN + ' sebagai ahli', data: { Kelas: y.Kelas, Tingkatan: y.Tingkatan, ConsentIbuBapa: 'Tidak', Emel: y.Email ? 'Ya' : 'Tidak' }, saveText: 'Terima & jana akaun',
           fields: [
             { k: 'IC', l: 'No. IC (untuk pendaftaran pertandingan)', ph: 'boleh diisi kemudian' },
             { k: 'Tingkatan', l: 'Tingkatan', t: 'select', o: ['1', '2', '3', '4', '5'] },
             { k: 'Kelas', l: 'Kelas' },
-            { k: 'ConsentIbuBapa', l: 'Borang kebenaran ibu bapa diterima?', t: 'select', o: [['Tidak', 'Belum'], ['Ya', 'Ya']] }
+            { k: 'ConsentIbuBapa', l: 'Borang kebenaran ibu bapa diterima?', t: 'select', o: [['Tidak', 'Belum'], ['Ya', 'Ya']] },
+            { k: 'Emel', l: y.Email ? 'Hantar emel makluman kepada ' + y.Email + '?' : 'Emel makluman (tiada emel pemohon)', t: 'select', full: 1, o: y.Email ? [['Ya', 'Ya, hantar (ID & pautan portal, tanpa kata laluan)'], ['Tidak', 'Tidak']] : [['Tidak', 'Tiada emel']] }
           ],
           onSave: async function (v) {
-            var r = await A.call('ACCEPT_APPLICATION', { id: y.AppID, data: v });
-            ST.full = null; toast('Diterima sebagai ' + r.StudentID); await refresh();
+            var em = v.Emel === 'Ya'; delete v.Emel;
+            var r = await A.call('ACCEPT_APPLICATION', { id: y.AppID, data: v, hantarEmel: em, portalUrl: location.href.split('?')[0] });
+            ST.full = null; toast('Diterima sebagai ' + r.StudentID + (r.emel ? (r.emel.sent ? '. Emel dihantar.' : '. Emel tidak dihantar: ' + r.emel.sebab) : ''), r.emel && !r.emel.sent); await refresh();
             if (r.created) showCredentials(r.created.username, r.created.tempPassword);
           }
         });
@@ -1826,6 +1887,105 @@
         m.close(); toast('Scrim disimpan. XP pemain dikemas kini.'); aScrim(parentView);
       } catch (er) { m.body.querySelector('[data-err]').textContent = er.message; }
       finally { sv.disabled = false; }
+    };
+  }
+
+  /* ---------- Kewangan (superadmin) ---------- */
+  function rm(n) { return 'RM' + Number(n || 0).toLocaleString('ms-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  async function aKewangan(view) {
+    view.innerHTML = spinner();
+    var tahun = ST.kwTahun || String(new Date().getFullYear()), f;
+    try { f = await A.call('FINANCE', { tahun: tahun }); } catch (e) { view.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+    var r = f.ringkasan, maxK = Math.max.apply(null, f.ikutKategori.map(function (k) { return k.Jumlah; }).concat([1]));
+    var belum = f.yuranTahunan ? f.yuranAhli.filter(function (y) { return y.dibayar < f.yuranTahunan; }) : [];
+    view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Kewangan kelab</h2><div class="row">' +
+      '<select class="inp" id="kw-y" style="width:110px">' + [0, 1, 2, 3].map(function (i) { var y = String(new Date().getFullYear() - i); return '<option' + (y === tahun ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select>' +
+      '<button class="btn dark sm" data-csv>' + ic('down') + ' CSV</button><button class="btn sm" data-add="Masuk">' + ic('plus') + ' Masuk</button><button class="btn red sm" data-add="Keluar">' + ic('plus') + ' Keluar</button></div></div>' +
+      '<div class="grid g4">' + tile('flag', rm(r.bakiAwal), 'Baki awal ' + tahun, 'Dibawa dari tahun lepas') + tile('down', rm(r.masuk), 'Pendapatan', f.rows.filter(function (x) { return x.Jenis === 'Masuk'; }).length + ' transaksi') +
+      tile('upload', rm(r.keluar), 'Perbelanjaan', f.rows.filter(function (x) { return x.Jenis === 'Keluar'; }).length + ' transaksi') + tile('chart', rm(r.bakiAkhir), 'Baki semasa', r.bakiAkhir < 0 ? 'Defisit!' : 'Baki awal + masuk − keluar') + '</div>' +
+      '<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Ikut kategori</h3>' + (f.ikutKategori.length ? f.ikutKategori.map(function (k) {
+        return '<div style="margin:8px 0"><div class="row between small"><span>' + esc(k.Kategori) + ' <span class="chip ' + (k.Jenis === 'Masuk' ? 'green' : 'red') + '">' + esc(k.Jenis) + '</span></span><b>' + rm(k.Jumlah) + '</b></div>' +
+          '<div class="xpbar" style="background:var(--panel2);margin-top:4px"><i style="width:' + (k.Jumlah / maxK * 100).toFixed(1) + '%;background:' + (k.Jenis === 'Masuk' ? 'var(--green)' : 'var(--red)') + ';box-shadow:none"></i></div></div>';
+      }).join('') : '<div class="empty">Tiada transaksi.</div>') + '</div>' +
+      '<div class="card"><h3>Yuran ahli ' + esc(tahun) + '</h3>' + (f.yuranTahunan ? '<p class="small" style="margin-top:0">Yuran tahunan <b>' + rm(f.yuranTahunan) + '</b> · <b>' + (f.yuranAhli.length - belum.length) + '/' + f.yuranAhli.length + '</b> selesai. Pelajar nampak status yuran mereka di portal.</p>' +
+        '<div style="max-height:300px;overflow:auto">' + f.yuranAhli.map(function (y) {
+          var ok2 = y.dibayar >= f.yuranTahunan;
+          return '<div class="member"><div><b>' + esc(y.IGN) + '</b><div class="small muted">' + esc(y.NamaPenuh) + '</div></div><div class="row">' + (ok2 ? '<span class="chip green">Selesai</span>' : '<span class="chip red">Baki ' + rm(f.yuranTahunan - y.dibayar) + '</span><button class="btn green xs" data-bayar="' + esc(y.StudentID) + '" data-amt="' + esc((f.yuranTahunan - y.dibayar).toFixed(2)) + '">Rekod bayar</button>') + '</div></div>';
+        }).join('') + '</div>' : '<div class="empty">Yuran tahunan belum ditetapkan. Tetapkan di tab <b>Tetapan</b>.</div>') + '</div></div>' +
+      '<div class="sec-title"><h2>Transaksi ' + esc(tahun) + ' <small>' + f.rows.length + '</small></h2></div>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tarikh</th><th>Perkara</th><th>Kategori</th><th>Kaedah / rujukan</th><th style="text-align:right">Masuk</th><th style="text-align:right">Keluar</th><th></th></tr></thead><tbody>' +
+      (f.rows.length ? f.rows.map(function (x) {
+        return '<tr><td>' + esc(fmtD(x.Tarikh)) + '</td><td><b>' + esc(x.Perkara) + '</b>' + (x.IGN ? '<div class="small muted">' + esc(x.IGN) + '</div>' : '') + (x.Pertandingan ? '<div class="small muted">' + esc(x.Pertandingan) + '</div>' : '') + (x.Catatan ? '<div class="small muted">' + esc(x.Catatan) + '</div>' : '') + '</td>' +
+          '<td class="small">' + esc(x.Kategori) + '</td><td class="small">' + esc(x.Kaedah || '') + (x.Rujukan ? '<br>' + esc(x.Rujukan) : '') + '</td>' +
+          '<td style="text-align:right;color:var(--green);font-weight:700">' + (x.Jenis === 'Masuk' ? rm(x.Jumlah) : '') + '</td><td style="text-align:right;color:var(--red);font-weight:700">' + (x.Jenis === 'Keluar' ? rm(x.Jumlah) : '') + '</td>' +
+          '<td class="act">' + x.resit.map(function (id, i) { return '<button class="btn xs" data-resit="' + esc(id) + '" title="Resit">' + ic('image') + (x.resit.length > 1 ? ' ' + (i + 1) : '') + '</button> '; }).join('') +
+          '<button class="btn dark xs" data-ed="' + esc(x.TxID) + '">' + ic('edit') + '</button> <button class="btn dark xs" data-del="' + esc(x.TxID) + '">' + ic('trash') + '</button></td></tr>';
+      }).join('') : '<tr><td colspan="7"><div class="empty">Belum ada transaksi untuk ' + esc(tahun) + '.</div></td></tr>') + '</tbody></table></div>';
+
+    function form(data) {
+      var studs = ST.adm.students.filter(function (x) { return x.Status !== 'Alumni'; });
+      var m = openForm({
+        title: (data.TxID ? 'Edit ' : 'Rekod ') + (data.Jenis === 'Masuk' ? 'pendapatan' : 'perbelanjaan'), data: data, wide: true,
+        fields: function (d) {
+          return [
+            { k: 'Jenis', l: 'Jenis', t: 'select', o: ['Masuk', 'Keluar'], rerender: 1 },
+            { k: 'Tarikh', l: 'Tarikh', t: 'date', req: 1 },
+            { k: 'Kategori', l: 'Kategori', t: 'select', o: d.Jenis === 'Keluar' ? f.katKeluar : f.katMasuk, req: 1 },
+            { k: 'Jumlah', l: 'Jumlah (RM)', req: 1, ph: 'cth 30.50' },
+            { k: 'Perkara', l: 'Perkara', req: 1, full: 1, ph: 'cth Yuran penyertaan MSSD Gombak' },
+            { k: 'Kaedah', l: 'Kaedah', t: 'select', o: ['', 'Tunai', 'Pindahan bank', 'DuitNow / QR', 'Cek', 'Lain-lain'] },
+            { k: 'Rujukan', l: 'No. resit / rujukan' },
+            { k: 'StudentID', l: 'Pelajar berkaitan (cth yuran)', t: 'select', o: [['', '—']].concat(studs.map(function (x) { return [x.StudentID, x.IGN + ' (' + x.NamaPenuh + ')']; })) },
+            { k: 'TournID', l: 'Pertandingan berkaitan', t: 'select', o: [['', '—']].concat(ST.adm.pertandingan.slice().sort(function (a, b) { return a.TarikhMula < b.TarikhMula ? 1 : -1; }).map(function (x) { return [x.TournID, x.Nama]; })) },
+            { k: 'Catatan', l: 'Catatan', full: 1 }
+          ];
+        },
+        extra: function () { return '<label class="drop full" style="margin-bottom:12px">' + ic('upload') + ' <span data-rl>Gambar resit (pilihan)</span><input type="file" accept="image/*" hidden data-rf></label>'; },
+        onSave: async function (v) {
+          var res = await A.call('SAVE_TX', { data: v });
+          var fi = m.body.querySelector('[data-rf]');
+          if (fi && fi.files[0]) await A.call('UPLOAD_MEDIA', { jenis: 'Resit', rujukan: res.TxID, tajuk: 'Resit ' + v.Perkara, full: await compressImage(fi.files[0], 1600, 0.85), thumb: await makeThumb(fi.files[0], 360, 30000) });
+          toast('Transaksi disimpan'); aKewangan(view);
+        }
+      });
+      m.body.addEventListener('change', function (e) { if (e.target.matches('[data-rf]') && e.target.files[0]) m.body.querySelector('[data-rl]').textContent = e.target.files[0].name; });
+    }
+    view.querySelector('#kw-y').onchange = function (e) { ST.kwTahun = e.target.value; aKewangan(view); };
+    view.onclick = async function (e) {
+      var t = e.target;
+      var ad = t.closest('[data-add]'); if (ad) return form({ Jenis: ad.dataset.add, Tarikh: new Date().toISOString().slice(0, 10) });
+      var by = t.closest('[data-bayar]'); if (by) return form({ Jenis: 'Masuk', Kategori: 'Yuran ahli', Tarikh: new Date().toISOString().slice(0, 10), StudentID: by.dataset.bayar, Jumlah: by.dataset.amt, Perkara: 'Yuran ahli ' + tahun, Kaedah: 'Tunai' });
+      var ed = t.closest('[data-ed]'); if (ed) return form(f.rows.filter(function (x) { return x.TxID === ed.dataset.ed; })[0]);
+      var rs = t.closest('[data-resit]'); if (rs) return lightbox(rs.dataset.resit, 'Resit', '');
+      var dl = t.closest('[data-del]');
+      if (dl) { if (!(await confirmBox('Padam transaksi ini berserta gambar resit?', 'Padam'))) return; await A.call('DELETE_TX', { id: dl.dataset.del }); toast('Dipadam'); return aKewangan(view); }
+      if (t.closest('[data-csv]')) {
+        downloadCSV('Kewangan_KAGE_' + tahun, f.rows, [['Tarikh', 'Tarikh'], ['Jenis', 'Jenis'], ['Kategori', 'Kategori'], ['Perkara', 'Perkara'], ['Jumlah', 'Jumlah (RM)'], ['Kaedah', 'Kaedah'], ['Rujukan', 'Rujukan'], ['IGN', 'Pelajar'], ['Pertandingan', 'Pertandingan'], ['Catatan', 'Catatan'], ['DirekodOleh', 'Direkod oleh']]);
+      }
+    };
+  }
+
+  /* ---------- Tetapan umum (superadmin) ---------- */
+  async function aTetapan(view) {
+    view.innerHTML = spinner();
+    var c;
+    try { c = await A.call('GET_SETTINGS'); } catch (e) { view.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+    var groups = [
+      ['Sijil', 'Nama & jawatan pada sijil penyertaan/pencapaian.', [{ k: 'SIJIL_PENANDATANGAN', l: 'Penandatangan' }, { k: 'SIJIL_JAWATAN', l: 'Jawatan' }]],
+      ['Yuran ahli', 'Jumlah yuran tahunan. 0 = tiada yuran (status yuran tidak dipaparkan kepada pelajar).', [{ k: 'YURAN_TAHUNAN', l: 'Yuran tahunan (RM)', t: 'number' }]],
+      ['Emel keputusan permohonan', 'Dihantar dari akaun Google pemilik Sheet. Ganti automatik: {NAMA} {IGN} {DIVISYEN} {ID} {PORTAL}. Kata laluan tidak pernah dihantar melalui emel.', [{ k: 'EMEL_TERIMA', l: 'Emel: diterima', t: 'textarea', full: 1 }, { k: 'EMEL_TOLAK', l: 'Emel: ditolak', t: 'textarea', full: 1 }]]
+    ];
+    view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Tetapan</h2><button class="btn sm" data-save>Simpan semua</button></div>' +
+      '<p class="small muted" style="margin-top:-4px">Tetapan akademik ada di tab Akademik, tempoh simpanan & kehadiran di Data & PDPA.</p>' +
+      groups.map(function (g) {
+        return '<div class="card" style="margin-bottom:16px"><h3>' + esc(g[0]) + '</h3><p class="small muted" style="margin-top:-6px">' + esc(g[1]) + '</p><form class="form-grid">' + g[2].map(function (fl) { return fieldHtml(fl, c); }).join('') + '</form></div>';
+      }).join('');
+    view.querySelectorAll('textarea').forEach(function (ta) { ta.style.minHeight = '220px'; });
+    view.querySelector('[data-save]').onclick = async function () {
+      var v = {};
+      groups.forEach(function (g, i) { Object.assign(v, readForm(view.querySelectorAll('form')[i], g[2])); });
+      await busy(this, function () { return A.call('SAVE_SETTINGS', { data: v }); });
+      toast('Tetapan disimpan');
     };
   }
 
