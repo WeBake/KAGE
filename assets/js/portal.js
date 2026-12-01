@@ -395,6 +395,28 @@
     if (rs) rs.onclick = function () { A.resetDemo(); location.reload(); };
   }
 
+  function changeIGN() {
+    var me = ST.d.me;
+    openForm({
+      title: 'Tukar IGN', data: { IGN: me.IGN }, saveText: 'Simpan IGN',
+      fields: [{ k: 'IGN', l: 'IGN baharu (nama dalam game)', req: 1, full: 1, hint: 'Tukar bila anda tukar nama dalam game. XP, rekod scrim dan pertandingan kekal.' }],
+      extra: function () {
+        return '<div class="full note small" style="margin-bottom:12px"><b>' + esc(gameName(me.Divisyen)) + '</b> · ID game: <b>' + esc(me.GameID || '-') + '</b> ' + ic('lock') +
+          '<br><span class="muted">ID game tidak boleh ditukar sendiri. Jika salah, hubungi guru penasihat.</span></div>';
+      },
+      onSave: async function (v) {
+        var r = await A.call('UPDATE_MY_IGN', { ign: v.IGN });
+        if (!r.sama) {
+          var sess = A.session();
+          A.setSession({ token: sess.token, role: sess.role, name: r.IGN });
+          ST.name = r.IGN; setWho();
+          toast('IGN ditukar kepada ' + r.IGN);
+        }
+        loadStudent(true);
+      }
+    });
+  }
+
   async function doCheckIn(sesiId, kod, btn) {
     try {
       var r = await busy(btn, function () { return A.call('CHECK_IN', { sesiId: sesiId, kod: kod }); });
@@ -492,7 +514,7 @@
       '<div class="card player glow">' + gwm(me.Divisyen, 'wm-hero') +
       avatar(me.Divisyen, me.IGN || initials, me.foto, 104) +
       '<div><div class="small muted">Assalamualaikum, ' + esc(firstName.charAt(0) + firstName.slice(1).toLowerCase()) + '</div>' +
-      '<div class="ign">' + esc(me.IGN || me.StudentID) + '</div>' +
+      '<div class="row" style="flex-wrap:nowrap;gap:10px"><div class="ign">' + esc(me.IGN || me.StudentID) + '</div><button class="btn dark xs" data-ign title="Tukar IGN" style="--c:rgba(255,255,255,.14)">' + ic('edit') + ' IGN</button></div>' +
       '<div class="row" style="margin-top:8px"><span class="chip or">' + esc(gameName(me.Divisyen)) + '</span><span class="chip">' + esc(me.Role || 'Role belum ditetapkan') + '</span><span class="chip gold">' + esc(me.RankTertinggi || '—') + '</span></div>' +
       '<div class="xpbar"><i style="width:' + (pct * 100).toFixed(1) + '%"></i></div>' +
       '<div class="small muted" style="margin-top:6px">' + (lv.next ? '<b style="color:var(--text)">' + (lv.nextMin - s.xp) + ' XP</b> lagi untuk naik ke <b style="color:var(--or)">' + esc(lv.next) + '</b>' : 'Tahap tertinggi dicapai. Anda bayang paling gelap di KAGE.') + '</div></div>' +
@@ -710,6 +732,7 @@
       var t = e.target;
       var op = t.closest('[data-open]');
       if (op) { var im = op.querySelector('img'); lightbox(op.dataset.open, im ? im.alt : '', im && im.src.indexOf('data:') === 0 ? im.src : ''); return; }
+      if (t.closest('[data-ign]')) return changeIGN();
       var chk = t.closest('[data-checkin]');
       if (chk && chk.dataset.checkin) { doCheckIn(chk.dataset.checkin, view.querySelector('[data-kod]').value, chk); return; }
       var g = t.closest('[data-goto]');
@@ -1729,13 +1752,14 @@
       (scrims.length ? '<div class="grid g2">' + scrims.map(function (x) {
         var a = x.pemain.filter(function (p) { return p.Pihak === 'A'; }), b = x.pemain.filter(function (p) { return p.Pihak === 'B'; });
         function side(lst) { return lst.map(function (p) { return '<div class="small">' + esc(p.IGN) + (p.Hero ? ' <span class="muted">' + esc(p.Hero) + '</span>' : '') + ' · ' + esc(p.K || 0) + '/' + esc(p.D || 0) + '/' + esc(p.A || 0) + (p.MVP === 'Ya' ? ' <b style="color:var(--ort)">MVP</b>' : '') + '</div>'; }).join('') || '<div class="small muted">—</div>'; }
-        return '<div class="card" style="overflow:hidden">' + gwm(x.Divisyen, 'wm-side') + '<div class="row between"><span class="small muted">' + esc(fmtD(x.Tarikh)) + ' · ' + esc(x.Jenis) + '</span><span class="row"><button class="btn dark xs" data-ed="' + esc(x.ScrimID) + '">' + ic('edit') + '</button><button class="btn dark xs" data-del="' + esc(x.ScrimID) + '">' + ic('trash') + '</button></span></div>' +
+        return '<div class="card" style="overflow:hidden">' + gwm(x.Divisyen, 'wm-side') + '<div class="row between"><span class="small muted">' + esc(fmtD(x.Tarikh)) + ' · ' + esc(x.Jenis) + '</span><span class="row">' + (x.bukti || []).map(function (id, i) { return '<button class="btn xs" data-ss="' + esc(id) + '" title="Screenshot bukti">' + ic('image') + ' SS' + (x.bukti.length > 1 ? ' ' + (i + 1) : '') + '</button>'; }).join('') + '<button class="btn dark xs" data-ed="' + esc(x.ScrimID) + '">' + ic('edit') + '</button><button class="btn dark xs" data-del="' + esc(x.ScrimID) + '">' + ic('trash') + '</button></span></div>' +
           '<h3 style="margin:8px 0;text-transform:none">' + scoreLine(x) + '</h3>' +
           '<div class="grid g2" style="gap:10px"><div>' + side(a) + '</div><div>' + side(b) + '</div></div>' + (x.Catatan ? '<div class="note small">' + esc(x.Catatan) + '</div>' : '') + '</div>';
       }).join('') + '</div>' : '<div class="empty">Belum ada scrim.</div>');
     view.onclick = async function (e) {
       var t = e.target;
       var dv = t.closest('[data-div]'); if (dv) { ST.scDiv = dv.dataset.div; return aScrim(view); }
+      var ssb = t.closest('[data-ss]'); if (ssb) return lightbox(ssb.dataset.ss, 'Screenshot bukti scrim', '');
       var so = t.closest('[data-sort]'); if (so) { ST.scSort = so.dataset.sort; return aScrim(view); }
       if (t.closest('[data-add]')) return scrimForm({ Divisyen: div, Tarikh: new Date().toISOString().slice(0, 10), Jenis: 'Scrim dalaman', pemain: [] }, view);
       var ed = t.closest('[data-ed]'); if (ed) return scrimForm(data.scrims.filter(function (x) { return x.ScrimID === ed.dataset.ed; })[0], view);
@@ -1774,7 +1798,9 @@
       '<p class="small muted">' + (div === 'PUBG' ? 'Rekod squad KAGE (pihak A). Kedudukan #1 = chicken dinner, dikira menang.' : 'Untuk scrim luar, rekod pemain KAGE sahaja (pihak A).') + ' Statistik: ' + esc(L.kn + ' / ' + L.dn + ' / ' + L.an) + '.</p>' +
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pemain</th><th>Pihak</th><th>' + esc(L.hero) + '</th><th>' + esc(L.k) + '</th><th>' + esc(L.d) + '</th><th>' + esc(L.a) + '</th><th>MVP</th><th></th></tr></thead><tbody>' + rows0.map(prow).join('') + '</tbody></table></div>' +
       '<button class="btn dark xs" data-addrow type="button" style="margin-top:8px">' + ic('plus') + ' Tambah pemain</button>' +
+      '<label class="drop" style="margin-top:12px">' + ic('upload') + ' <span data-ssl>Screenshot keputusan sebagai bukti (pilihan, boleh lebih dari satu)' + (x.bukti && x.bukti.length ? ' · ' + x.bukti.length + ' sudah dilampir' : '') + '</span><input type="file" accept="image/*" multiple hidden data-ssf></label>' +
       '<div class="err" data-err></div><button class="btn block" data-save style="margin-top:10px">Simpan scrim</button>', { wide: true });
+    m.body.querySelector('[data-ssf]').onchange = function (e) { var n = e.target.files.length; if (n) m.body.querySelector('[data-ssl]').textContent = n + ' screenshot dipilih, dimuat naik selepas simpan'; };
     m.body.onclick = async function (e) {
       var t = e.target;
       if (t.closest('[data-addrow]')) { m.body.querySelector('tbody').insertAdjacentHTML('beforeend', prow({ Pihak: 'A' })); return; }
@@ -1789,8 +1815,17 @@
         p.MVP = tr.querySelector('input[type=radio]').checked ? 'Ya' : 'Tidak';
         return p;
       }).filter(function (p) { return p.StudentID; });
-      try { await A.call('SAVE_SCRIM', { data: d, players: players }); m.close(); toast('Scrim disimpan. XP pemain dikemas kini.'); aScrim(parentView); }
-      catch (er) { m.body.querySelector('[data-err]').textContent = er.message; }
+      var files = Array.prototype.slice.call(m.body.querySelector('[data-ssf]').files || []);
+      sv.disabled = true;
+      try {
+        var res = await A.call('SAVE_SCRIM', { data: d, players: players });
+        for (var i = 0; i < files.length; i++) {
+          m.body.querySelector('[data-ssl]').textContent = 'Memuat naik screenshot ' + (i + 1) + '/' + files.length + '...';
+          await A.call('UPLOAD_MEDIA', { jenis: 'Scrim', rujukan: res.ScrimID, tajuk: 'Bukti scrim ' + d.Tarikh, full: await compressImage(files[i], 1600, 0.82), thumb: await makeThumb(files[i], 480, 45000) });
+        }
+        m.close(); toast('Scrim disimpan. XP pemain dikemas kini.'); aScrim(parentView);
+      } catch (er) { m.body.querySelector('[data-err]').textContent = er.message; }
+      finally { sv.disabled = false; }
     };
   }
 

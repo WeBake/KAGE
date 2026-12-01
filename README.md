@@ -122,8 +122,13 @@ Tab **Kehadiran** (admin & superadmin): cipta sesi (tarikh, masa, XP) → **Papa
 Tab **Scrim**: rekod scrim dalaman, scrim luar atau custom tapisan, iaitu skor dan statistik setiap pemain (MLBB: K/D/A & hero; PUBG: kill/mati/assist & senjata; eFootball: gol/bolos/assist & formasi) serta MVP.
 - Jadual **Statistik pemain** (main, win %, KDA, MVP, hero utama) boleh disusun, untuk bantu pilih skuad utama.
 - **PUBG**: rekod kedudukan squad (#/jumlah pasukan). #1 = **chicken dinner**, dikira menang. Statistik PUBG: kill, damage, revive; metrik utama purata kill.
-- XP: +2 main, +3 menang (chicken dinner untuk PUBG), +5 MVP. Lencana "MVP Scrim" untuk 3 kali MVP.
+- XP: +2 main, +3 menang (chicken dinner untuk PUBG), +5 MVP.
+- Statistik diisi manual. Screenshot keputusan boleh dilampirkan sebagai **bukti** (persendirian, tidak keluar di laman awam). Lencana "MVP Scrim" untuk 3 kali MVP.
 - Pelajar nampak prestasi sendiri dan papan KDA divisyen (minimum 3 perlawanan) dalam tab Scrim.
+
+## IGN pelajar
+
+Pelajar boleh tukar **IGN** sendiri di tab Utama (butang **IGN** di sebelah nama), sebab IGN boleh berubah dalam game. **ID game, nama, IC dan maklumat lain dikunci**: hanya superadmin boleh ubah. XP, scrim, kehadiran dan pertandingan terikat pada ID ahli, jadi sejarah tak hilang. Setiap pertukaran direkod dalam log audit (IGN lama → baharu). IGN tak boleh sama dengan ahli lain dalam divisyen yang sama.
 
 ## Data & PDPA (pembersihan automatik)
 

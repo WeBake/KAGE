@@ -104,6 +104,7 @@ var ACTIONS = {
   CANCEL_JOIN: { roles: STU, fn: cancelJoin_, write: true },
   SUBMIT_SS: { roles: STU, fn: submitSS_, write: true },
   CHECK_IN: { roles: STU, fn: checkIn_, write: true },
+  UPDATE_MY_IGN: { roles: STU, fn: updateMyIGN_, write: true },
   SESSIONS: { roles: ADM, fn: listSessions_ },
   SAVE_SESSION: { roles: ADM, fn: saveSession_, write: true },
   DELETE_SESSION: { roles: ADM, fn: deleteSession_, write: true },
@@ -841,7 +842,7 @@ function dashboard_(b, s) {
   var org = ctx.organisasi.map(strip_).sort(function (a, b2) { return (Number(a.Susunan) || 99) - (Number(b2.Susunan) || 99); });
 
   return {
-    me: { StudentID: me.StudentID, NamaPenuh: me.NamaPenuh, IGN: me.IGN, Divisyen: me.Divisyen, Role: me.Role, RankTertinggi: me.RankTertinggi, Kelas: me.Kelas, foto: foto[me.StudentID] || '' },
+    me: { StudentID: me.StudentID, NamaPenuh: me.NamaPenuh, IGN: me.IGN, GameID: me.GameID, Divisyen: me.Divisyen, Role: me.Role, RankTertinggi: me.RankTertinggi, Kelas: me.Kelas, foto: foto[me.StudentID] || '' },
     galeri: galleryMeta_(media, ctx.pertandingan, false),
     stats: {
       xp: myStat.xp, level: levelOf_(myStat.xp), streak: myStat.streak || 0, badges: myStat.badges || [], penalti: myStat.penalti || [],
@@ -1251,10 +1252,12 @@ function removeMedia_(m) {
 }
 
 function uploadMedia_(b, s) {
-  var jenis = oneOf_(b.jenis, ['Pemain', 'Pertandingan'], 'Jenis');
+  var jenis = oneOf_(b.jenis, ['Pemain', 'Pertandingan', 'Scrim'], 'Jenis');
   var ref = String(b.rujukan || '');
   if (jenis === 'Pemain') {
     if (!rows_('Pelajar').some(function (p) { return p.StudentID === ref; })) throw new Error('Pilih pemain');
+  } else if (jenis === 'Scrim') {
+    if (!rows_('Scrim').some(function (x) { return x.ScrimID === ref; })) throw new Error('Scrim tidak sah');
   } else if (ref && !rows_('Pertandingan').some(function (t) { return t.TournID === ref; })) {
     throw new Error('Pertandingan tidak sah');
   }
@@ -1694,12 +1697,14 @@ function scrimAgg_(scrims, stats) {
 
 function listScrims_(b) {
   var scrims = rows_('Scrim'), stats = rows_('ScrimStat'), pel = rows_('Pelajar');
+  var media = rows_('Media').filter(function (m) { return m.Jenis === 'Scrim'; });
   var byId = {};
   pel.forEach(function (p) { byId[p.StudentID] = p; });
   var agg = scrimAgg_(scrims, stats);
   return {
     scrims: scrims.sort(function (a, c) { return a.Tarikh < c.Tarikh ? 1 : -1; }).slice(0, 100).map(function (x) {
       var c = strip_(x);
+      c.bukti = media.filter(function (m) { return m.RujukanID === x.ScrimID; }).map(function (m) { return m.MediaID; });
       c.pemain = stats.filter(function (r) { return r.ScrimID === x.ScrimID; }).map(function (r) {
         var d = strip_(r); d.IGN = byId[r.StudentID] ? byId[r.StudentID].IGN : '(dipadam)'; return d;
       });
@@ -1755,6 +1760,7 @@ function saveScrim_(b, s) {
 }
 
 function deleteScrim_(b, s) {
+  rows_('Media').forEach(function (m) { if (m.Jenis === 'Scrim' && m.RujukanID === String(b.id)) removeMedia_(m); });
   deleteWhere_('Scrim', function (r) { return r.ScrimID === String(b.id); });
   deleteWhere_('ScrimStat', function (r) { return r.ScrimID === String(b.id); });
   audit_(s.u, 'DELETE_SCRIM', b.id);
@@ -1933,4 +1939,27 @@ function sessionTeams_(b, s) {
   upsert_('Sesi', { SesiID: x.SesiID, Susunan: JSON.stringify(out) });
   audit_(s.u, 'SESSION_TEAMS', x.SesiID + ' ' + out.pasukan.length + ' pasukan');
   return out;
+}
+
+/* ============================== PELAJAR TUKAR IGN ==============================
+ * IGN boleh ditukar oleh pelajar sendiri (ia berubah dalam game). ID game, nama, IC dsb.
+ * hanya boleh diubah oleh superadmin. Semua rekod (XP, scrim, kehadiran) terikat pada
+ * StudentID, jadi sejarah tidak hilang. Setiap pertukaran direkod dalam log audit. */
+function updateMyIGN_(b, s) {
+  var ign = String(b.ign || '').trim().replace(/\s+/g, ' ');
+  if (ign.length < 2 || ign.length > 30) throw new Error('IGN mesti 2 hingga 30 aksara');
+  if (/[<>"'`\\]/.test(ign) || /^[=+\-@]/.test(ign)) throw new Error('IGN mengandungi aksara yang tidak dibenarkan');
+  var all = rows_('Pelajar');
+  var me = all.filter(function (p) { return p.StudentID === s.sid; })[0];
+  if (!me) throw new Error('Profil tidak dijumpai');
+  if (me.IGN === ign) return { IGN: ign, sama: true };
+  var clash = all.some(function (p) { return p.StudentID !== me.StudentID && p.Status !== 'Alumni' && p.Divisyen === me.Divisyen && String(p.IGN).toLowerCase() === ign.toLowerCase(); });
+  if (clash) throw new Error('IGN ini sudah digunakan ahli lain dalam divisyen anda');
+  var c = CacheService.getScriptCache(), k = 'ign_' + me.StudentID;
+  if (c.get(k)) throw new Error('IGN baru sahaja ditukar. Cuba lagi selepas 10 minit.');
+  upsert_('Pelajar', { StudentID: me.StudentID, IGN: ign });
+  rows_('Users').forEach(function (u) { if (u.StudentID === me.StudentID) upsert_('Users', { Username: u.Username, NamaPaparan: ign }); });
+  c.put(k, '1', 600);
+  audit_(s.u, 'CHANGE_IGN', (me.IGN || '-') + ' -> ' + ign);
+  return { IGN: ign };
 }
