@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sertai KAGE</title>
+  <meta name="description" content="Borang permohonan ahli baru KAGE (Kelab Alagom E-Sports), SMI Al-Amin Gombak.">
+  <meta property="og:title" content="Sertai KAGE · Kelab Alagom E-Sports">
+  <meta property="og:image" content="assets/img/og.png">
+  <meta name="theme-color" content="#eceef3">
+  <link rel="icon" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Teko:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/kage.css">
+</head>
+<body>
+<nav class="nav"><div class="wrap"><a class="brand" href="index.html"><img src="assets/img/kage-logo.png" alt="KAGE"><b>KAGE</b></a><a class="btn sm" href="portal.html">Portal Ahli</a></div></nav>
+
+<section class="sec" style="padding-top:40px">
+  <div class="wrap" style="max-width:860px">
+    <span class="tag-slant">Pengambilan</span>
+    <h2 style="font-size:clamp(44px,7vw,72px);margin:18px 0 6px">Mohon sertai KAGE</h2>
+    <p class="muted">Isi borang ni dengan jujur. Guru penasihat akan semak statistik anda (tapisan 1), kemudian panggil untuk custom match (tapisan 2). Keputusan dimaklumkan melalui telefon.</p>
+
+    <form id="f" class="steps stack" novalidate>
+      <div class="card">
+        <h3>Divisyen game</h3>
+        <div class="div-pick">
+          <label><input type="radio" name="Divisyen" value="MLBB" checked><span class="glg gl-MLBB" role="img" aria-label="Mobile Legends: Bang Bang"></span></label>
+          <label><input type="radio" name="Divisyen" value="PUBG"><span class="glg gl-PUBG" role="img" aria-label="PUBG Mobile" style="font-size:52px"></span></label>
+          <label><input type="radio" name="Divisyen" value="EFOOTBALL"><span class="glg gl-EFOOTBALL" role="img" aria-label="eFootball" style="font-size:22px"></span></label>
+        </div>
+        <div class="form-grid">
+          <label class="f">IGN (nama dalam game) *<input name="IGN" maxlength="40" required></label>
+          <label class="f">ID game *<input name="GameID" maxlength="60" required><span class="muted small" id="idhint" style="text-transform:none;letter-spacing:0;font-weight:500"></span></label>
+          <label class="f">Role utama<select name="Role"></select></label>
+          <label class="f">Rank tertinggi<select name="RankTertinggi"></select></label>
+          <label class="f">Jumlah match dimainkan<input name="MatchPlayed" inputmode="numeric" maxlength="7" placeholder="cth: 1250"></label>
+          <label class="f">Win rate keseluruhan (%)<input name="WinRate" inputmode="decimal" maxlength="5" placeholder="cth: 56.4"></label>
+          <label class="f full"><span id="herolab">Hero utama</span><input name="HeroUtama" maxlength="120"></label>
+        </div>
+        <label class="drop" style="margin-top:4px"><span id="ssl">Screenshot profil in-game (pilihan, tapi membantu tapisan): tunjuk rank, match & win rate</span><input type="file" id="ss" accept="image/*" hidden></label>
+      </div>
+
+      <div class="card">
+        <h3>Maklumat diri</h3>
+        <div class="form-grid">
+          <label class="f full">Nama penuh *<input name="NamaPenuh" maxlength="120" required autocomplete="name"></label>
+          <label class="f">Tingkatan *<select name="Tingkatan" required><option value="">— pilih —</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+          <label class="f">Kelas<input name="Kelas" maxlength="40" placeholder="cth: 2 Ibnu Battutah"></label>
+          <label class="f">No. tel pelajar<input name="TelPelajar" type="tel" maxlength="16" autocomplete="tel"></label>
+          <label class="f">No. tel ibu bapa / penjaga *<input name="TelIbuBapa" type="tel" maxlength="16" required></label>
+          <label class="f full">Emel pelajar<input name="Email" type="email" maxlength="120" autocomplete="email"></label>
+        </div>
+        <p class="small muted" style="margin:0">No. kad pengenalan <b>tidak</b> diminta di peringkat ini. Ia hanya dikumpul selepas anda diterima, untuk pendaftaran pertandingan.</p>
+      </div>
+
+      <div class="card">
+        <h3>Kenapa nak sertai KAGE?</h3>
+        <label class="f"><textarea name="Sebab" maxlength="600" placeholder="Ceritakan pengalaman, matlamat, dan komitmen anda untuk latihan."></textarea></label>
+        <div class="note small" style="margin-bottom:12px">Ahli KAGE wajib jaga akademik (minimum gred D subjek teras), disiplin, kehadiran 80%, dan latihan spiritual. Tingkatan 5 tidak dihantar ke pertandingan supaya fokus SPM.</div>
+        <label class="row small" style="flex-wrap:nowrap;align-items:flex-start;gap:10px;cursor:pointer"><input type="checkbox" name="consent" style="margin-top:3px"> <span>Saya bersetuju data dalam borang ini digunakan untuk proses pengambilan KAGE seperti dalam <a href="privasi.html" target="_blank">notis privasi</a>, dan ibu bapa/penjaga saya tahu tentang permohonan ini.</span></label>
+        <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+        <div class="err" id="err" style="margin-top:10px"></div>
+        <button class="btn block" id="go" type="submit">Hantar permohonan</button>
+      </div>
+    </form>
+
+    <div id="done" class="hide"></div>
+  </div>
+</section>
+
+<footer><div class="wrap row between"><span>© KAGE · Kelab Alagom E-Sports</span><a href="privasi.html">Notis privasi</a></div></footer>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/daftar.js"></script>
+</body>
+</html>

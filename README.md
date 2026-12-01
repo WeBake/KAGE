@@ -74,6 +74,30 @@ Jika API belum disambung, laman guna salinan sejarah portfolio dalam `assets/js/
 - **Avatar ikut game**: pemain tanpa foto dapat avatar heksagon. MLBB ungu-emas dengan lambang pedang, PUBG hijau tentera-oren dengan crosshair, eFootball hijau padang-biru dengan bola. Pemain yang ada foto pun dapat lencana game di bucu avatar.
 - **Akademik** (superadmin sahaja): rekod keputusan peperiksaan ahli. Tidak dipaparkan di laman awam atau kepada pelajar/admin.
 
+## Permohonan ahli baru
+
+Borang awam di `daftar.html` (butang **Sertai KAGE** di laman utama & portal). Pelajar isi divisyen, IGN, ID game, role, rank, statistik (match & win rate), maklumat hubungan dan screenshot profil (pilihan). **No. IC tidak diminta** di peringkat ini.
+
+Superadmin semak di tab **Permohonan**: Ke tapisan 2 → Terima (isi IC & kebenaran ibu bapa, akaun dijana automatik) atau Tolak. Padam permohonan yang ditolak selepas pengambilan selesai. Borang dilindungi honeypot anti-bot dan had 40 permohonan sejam.
+
+## Tingkatan 5, PPSA/PASA & penalti XP
+
+- Setiap ahli ada medan **Tingkatan**. Tingkatan 5 **dibekukan automatik** daripada pertandingan (boleh dimatikan di Akademik → Standard & penalti). Mereka masih boleh berlatih dan kumpul XP.
+- Akhir tahun: tab Pelajar → **Naik tingkatan**. T1-T4 naik satu tingkatan, T5 jadi Alumni.
+- Tab **Akademik → Markah PPSA / PASA** (superadmin sahaja): isi markah ikut tahun & jenis pentaksiran. Warna merah = bawah standard, penalti dikira terus.
+- **Standard & penalti**: subjek dinilai, markah minimum setiap subjek, penalti XP setiap subjek gagal, purata minimum dan penalti purata.
+- Penalti ditolak daripada XP pelajar. Pertandingan boleh ada **XP minimum** (tab Pertandingan). Jadi pelajar yang akademiknya lemah lebih susah layak ke kejohanan besar. Pelajar nampak subjek yang bawah standard dan jumlah penalti, bukan markah penuh.
+
+## Gambar pencapaian di laman awam
+
+Tab Pertandingan → butang gambar pada setiap pertandingan. Muat naik poster hebahan, SS keputusan atau gambar penyampaian hadiah dengan kategori **Pencapaian / Keputusan / Hebahan / Aktiviti**. Gambar bertanda Awam keluar di laman awam:
+- **Pencapaian (Hall of Fame)**: gambar kategori Pencapaian jadi gambar utama kad, klik untuk carousel semua gambar.
+- **Laluan Arena**: butang "n gambar" pada kad pertandingan.
+
+## Logo divisyen
+
+Logo MLBB, PUBG Mobile dan eFootball (`assets/img/games/`) digunakan sebagai penanda divisyen pada kad divisyen, kad pemain, pasukan, pertandingan, ranking, Laluan Arena dan borang permohonan. Logo ialah tanda dagangan pemilik masing-masing dan digunakan untuk mengenal pasti divisyen kelab sahaja.
+
 ## Gamifikasi
 
 | Aktiviti | XP |

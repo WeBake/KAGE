@@ -38,6 +38,7 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  function gk(d) { return { MLBB: 1, PUBG: 1, EFOOTBALL: 1 }[d] ? d : 'MLBB'; }
   function cls(j) { return String(j || 'Terbuka').split(' ')[0]; }
 
   function result(t) {
@@ -62,14 +63,15 @@
       if (y !== year) { year = y; html += '<div class="yr"><span>' + esc(y || '—') + '</span></div>'; }
       var d = String(t.TarikhMula || '');
       var r = result(t);
-      html += '<article class="mt ' + (i++ % 2 ? 'r' : 'l') + ' ' + cls(t.Jenis) + ' ' + r.top + '"><div class="mt-card">' +
+      html += '<article class="mt ' + (i++ % 2 ? 'r' : 'l') + ' ' + cls(t.Jenis) + ' ' + r.top + '" data-tid="' + esc(t.TournID || '') + '"><div class="mt-card">' +
         '<div class="mt-date"><b>' + esc(+d.slice(8, 10) || '') + '</b><span>' + esc(BULAN[+d.slice(5, 7) - 1] || '') + '</span></div>' +
-        '<div class="mt-body"><div class="mt-type"><i></i>' + esc(JENIS[t.Jenis] || t.Jenis) + ' · ' + esc(GAME[t.Divisyen] || t.Divisyen) + '</div>' +
+        '<div class="mt-body"><span class="gwm gl-' + gk(t.Divisyen) + ' wm-strip"></span><div class="mt-type"><i></i>' + esc(JENIS[t.Jenis] || t.Jenis) + ' · ' + esc(GAME[t.Divisyen] || t.Divisyen) + '</div>' +
         '<h3>' + esc(t.Nama) + '</h3>' + (t.Lokasi ? '<p>' + esc(t.Lokasi) + '</p>' : '') + '</div>' +
         '<div class="mt-res' + (r.txt ? ' txt' : '') + '"><b>' + esc(r.big) + (r.small ? '<small>' + esc(r.small) + '</small>' : '') + '</b>' + (r.label ? '<em>' + esc(r.label) + '</em>' : '') + '</div>' +
         '</div></article>';
     });
     el.innerHTML = html;
+    addArenaPics();
   }
 
   function renderFilter() {
@@ -86,18 +88,105 @@
     };
   }
 
+  /* ---------- Media (gambar pencapaian / keputusan / hebahan) ---------- */
+  var media = [], thumbs = {};
+  var KAT_RANK = { 'Pencapaian': 0, 'Keputusan': 1, 'Hebahan': 2, 'Aktiviti': 3 };
+  function picsOf(tid) {
+    return media.filter(function (m) { return tid && m.RujukanID === tid; })
+      .sort(function (a, b) { return (KAT_RANK[a.Kategori] || 9) - (KAT_RANK[b.Kategori] || 9); });
+  }
+  function needThumbs(ids) {
+    ids = ids.filter(function (id) { return !(id in thumbs); });
+    if (!ids.length) return Promise.resolve();
+    return window.KAGE_API.call('PUBLIC_THUMBS', { ids: ids.slice(0, 60) }).then(function (r) {
+      ids.forEach(function (id) { thumbs[id] = r[id] || ''; });
+    }).catch(function () { /* abaikan */ });
+  }
+  function fillImgs(root) {
+    root.querySelectorAll('img[data-mid]').forEach(function (im) {
+      var t = thumbs[im.getAttribute('data-mid')];
+      if (t && t.indexOf('data:image/') === 0) { im.src = t; im.removeAttribute('data-mid'); }
+    });
+  }
+
   function renderHof() {
     var el = document.getElementById('hof');
     var sfx = { 1: 'st', 2: 'nd', 3: 'rd' };
     var list = data.filter(function (t) { return RANK[t.Pencapaian]; })
-      .sort(function (a, b) { return RANK[a.Pencapaian] - RANK[b.Pencapaian] || (a.TarikhMula < b.TarikhMula ? 1 : -1); }).slice(0, 6);
+      .sort(function (a, b) { return RANK[a.Pencapaian] - RANK[b.Pencapaian] || (a.TarikhMula < b.TarikhMula ? 1 : -1); }).slice(0, 9);
     if (!list.length) { el.innerHTML = '<div class="empty">Pencapaian akan dipaparkan di sini.</div>'; return; }
-    el.innerHTML = list.map(function (t, i) {
+    el.innerHTML = list.map(function (t) {
       var r = RANK[t.Pencapaian];
       var md = r === 1 ? '' : r === 2 ? 'silver' : r === 3 ? 'bronze' : 'plain';
-      return '<div class="card ach' + (i === 0 && r === 1 ? ' glow' : '') + '"><div class="medal ' + md + '">' + r + '<sup>' + (sfx[r] || 'th') + '</sup></div><div><b>' + esc(t.Nama) + '</b>' +
-        '<div class="muted small">' + esc(LABEL[r]) + (t.Keputusan && /\//.test(t.Keputusan) ? ' · ' + esc(t.Keputusan) : '') + ' · ' + esc(String(t.TarikhMula).slice(0, 4)) + '</div></div></div>';
+      var pics = picsOf(t.TournID);
+      return '<article class="hcard' + (pics.length ? ' has-img' : '') + '" data-tid="' + esc(t.TournID || '') + '">' +
+        '<div class="cover"><span class="gwm gl-' + gk(t.Divisyen) + '"></span>' +
+        (pics.length ? '<img data-mid="' + esc(pics[0].MediaID) + '" alt="' + esc(pics[0].Tajuk || t.Nama) + '"><span class="cnt-img">' + pics.length + ' gambar</span>' : '') + '</div>' +
+        '<div class="body"><div class="medal ' + md + '">' + r + '<sup>' + (sfx[r] || 'th') + '</sup></div><div><b>' + esc(t.Nama) + '</b>' +
+        '<div class="muted small">' + esc(LABEL[r]) + (t.Keputusan && /\//.test(t.Keputusan) ? ' · ' + esc(t.Keputusan) : '') + ' · ' + esc(String(t.TarikhMula).slice(0, 4)) + '</div></div></div></article>';
     }).join('');
+    needThumbs(list.map(function (t) { var p = picsOf(t.TournID); return p.length ? p[0].MediaID : ''; }).filter(String)).then(function () { fillImgs(el); });
+  }
+
+  function addArenaPics() {
+    document.querySelectorAll('#arena .mt').forEach(function (a) {
+      var tid = a.getAttribute('data-tid'), n = picsOf(tid).length;
+      if (!n || a.querySelector('.mt-pics')) return;
+      var b = document.createElement('button'); b.className = 'mt-pics'; b.type = 'button';
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" style="vertical-align:-2px"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg> ' + n + ' gambar';
+      b.setAttribute('data-tid', tid);
+      a.querySelector('.mt-card').appendChild(b);
+    });
+  }
+
+  function openCarousel(items, idx) {
+    var bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = '<div class="modal wide"><button class="x" aria-label="Tutup">✕</button><div class="carousel"><img alt=""><button class="nav-b prev" aria-label="Sebelum">‹</button><button class="nav-b next" aria-label="Seterusnya">›</button><div class="cap"><span class="t"></span><span class="n"></span></div></div></div>';
+    document.body.appendChild(bg);
+    var im = bg.querySelector('img'), full = {};
+    function show() {
+      var it = items[idx];
+      bg.querySelector('.t').textContent = [it.Kategori, it.Tajuk].filter(Boolean).join(' · ');
+      bg.querySelector('.n').textContent = (idx + 1) + ' / ' + items.length;
+      im.alt = it.Tajuk || '';
+      im.src = full[it.MediaID] || thumbs[it.MediaID] || '';
+      bg.querySelector('.prev').style.display = bg.querySelector('.next').style.display = items.length > 1 ? '' : 'none';
+      if (!full[it.MediaID]) {
+        needThumbs([it.MediaID]).then(function () { if (!full[it.MediaID] && items[idx] === it) im.src = thumbs[it.MediaID] || ''; });
+        window.KAGE_API.call('PUBLIC_MEDIA_FULL', { id: it.MediaID }).then(function (r) {
+          if (String(r.data).indexOf('data:image/') === 0) { full[it.MediaID] = r.data; if (items[idx] === it) im.src = r.data; }
+        }).catch(function () { /* kekal thumbnail */ });
+      }
+    }
+    function close() { bg.remove(); document.removeEventListener('keydown', key); }
+    function key(e) { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') { idx = (idx + 1) % items.length; show(); } if (e.key === 'ArrowLeft') { idx = (idx - 1 + items.length) % items.length; show(); } }
+    document.addEventListener('keydown', key);
+    bg.onclick = function (e) {
+      if (e.target === bg || e.target.closest('.x')) return close();
+      if (e.target.closest('.next')) { idx = (idx + 1) % items.length; show(); }
+      if (e.target.closest('.prev')) { idx = (idx - 1 + items.length) % items.length; show(); }
+    };
+    show();
+  }
+
+  document.addEventListener('click', function (e) {
+    var h = e.target.closest('.hcard.has-img, .mt-pics');
+    if (!h) return;
+    var pics = picsOf(h.getAttribute('data-tid'));
+    if (pics.length) openCarousel(pics, 0);
+  });
+
+  function renderGallery() {
+    var list = media.slice(0, 24);
+    if (!list.length) return;
+    var el = document.getElementById('gal');
+    el.innerHTML = list.map(function (g, i) {
+      return '<figure class="gi" data-gi="' + i + '"><img data-mid="' + esc(g.MediaID) + '" alt="' + esc(g.Tajuk || g.Pertandingan || 'Gambar KAGE') + '" loading="lazy">' +
+        '<figcaption><b>' + esc(g.Tajuk || g.Pertandingan || 'KAGE') + '</b>' + (g.Pertandingan ? '<span>' + esc(g.Pertandingan) + '</span>' : '') + '</figcaption></figure>';
+    }).join('');
+    el.onclick = function (e) { var f = e.target.closest('[data-gi]'); if (f) openCarousel(list, +f.getAttribute('data-gi')); };
+    needThumbs(list.map(function (g) { return g.MediaID; })).then(function () { fillImgs(el); });
+    document.getElementById('galeri').classList.remove('hide');
   }
 
   function cd(dateStr) {
@@ -129,35 +218,10 @@
     renderNext(d.upcoming);
   }).catch(function () { /* senyap: kekal guna data portfolio */ });
 
-  // Galeri awam
+  // Gambar pertandingan awam: galeri + Hall of Fame + Laluan Arena
   window.KAGE_API.call('PUBLIC_GALLERY').then(function (list) {
-    list = (list || []).filter(function (g) { return String(g.thumb).indexOf('data:image/') === 0; });
-    if (!list.length) return;
-    var el = document.getElementById('gal');
-    list.forEach(function (g) {
-      var f = document.createElement('figure'); f.className = 'gi';
-      var im = document.createElement('img'); im.src = g.thumb; im.alt = g.Tajuk || g.Pertandingan || 'Gambar KAGE'; im.loading = 'lazy';
-      var cap = document.createElement('figcaption');
-      var b = document.createElement('b'); b.textContent = g.Tajuk || g.Pertandingan || 'KAGE';
-      cap.appendChild(b);
-      if (g.Pertandingan) { var sp = document.createElement('span'); sp.textContent = g.Pertandingan; cap.appendChild(sp); }
-      f.append(im, cap);
-      f.onclick = function () { openFull(g, im.src); };
-      el.appendChild(f);
-    });
-    document.getElementById('galeri').classList.remove('hide');
+    media = list || [];
+    media.forEach(function (m) { if (m.thumb) thumbs[m.MediaID] = m.thumb; });
+    renderGallery(); renderHof(); addArenaPics();
   }).catch(function () { /* tiada galeri */ });
-
-  function openFull(g, thumb) {
-    var bg = document.createElement('div'); bg.className = 'modal-bg';
-    var box = document.createElement('div'); box.className = 'modal wide';
-    var im = document.createElement('img'); im.src = thumb; im.alt = g.Tajuk || '';
-    im.style.cssText = 'width:100%;max-height:78vh;object-fit:contain;border-radius:10px;background:var(--navy)';
-    var cap = document.createElement('p'); cap.className = 'muted small'; cap.textContent = [g.Tajuk, g.Pertandingan].filter(Boolean).join(' · ');
-    box.append(im, cap); bg.appendChild(box); document.body.appendChild(bg);
-    bg.onclick = function (e) { if (e.target === bg) bg.remove(); };
-    window.KAGE_API.call('PUBLIC_MEDIA_FULL', { id: g.MediaID }).then(function (r) {
-      if (String(r.data).indexOf('data:image/') === 0) im.src = r.data;
-    }).catch(function () { /* kekal thumbnail */ });
-  }
 })();

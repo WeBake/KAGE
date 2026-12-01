@@ -31,7 +31,7 @@
       ['KG0007', 'HARRIS DANIAL BIN AZMAN', 'MLBB', 'HrsDnl', '44112233 (2311)', 'Jungler', 'Mythic', '110416-14-5579', '3 Ibnu Rusyd'],
       ['KG0008', 'IMAN NAQIUDDIN BIN AZHAR', 'MLBB', 'Naqi', '99887766 (2133)', 'Gold Laner', 'Legend', '120715-10-6659', '2 Ibnu Battutah'],
       ['KG0009', 'LUQMAN HAKIMI BIN SULAIMAN', 'MLBB', 'LqmnHkm', '66554433 (2077)', 'Mid Laner', 'Mythic', '110228-08-5545', '3 Ibnu Rusyd'],
-      ['KG0010', 'NAJMI ADLI BIN RAHIM', 'MLBB', 'Najmi', '11223344 (2401)', 'EXP Laner', 'Mythical Honor', '100930-10-5587', '4 Al-Khawarizmi'],
+      ['KG0010', 'NAJMI ADLI BIN RAHIM', 'MLBB', 'Najmi', '11223344 (2401)', 'EXP Laner', 'Mythical Honor', '100930-10-5587', '5 Al-Khawarizmi'],
       ['KG0011', 'RAYYAN HAFIY BIN ZULKIFLI', 'PUBG', 'RYNx', '5123456789', 'IGL (In-Game Leader)', 'Ace', '100205-10-5591', '4 Ibnu Sina'],
       ['KG0012', 'SYAHMI ARIF BIN ISMAIL', 'PUBG', 'SyhmSniper', '5198765432', 'Sniper', 'Crown', '110517-14-5603', '3 Al-Farabi'],
       ['KG0013', 'UMAR FARIS BIN HASSAN', 'PUBG', 'UmrFrs', '5133344455', 'Fragger / Assaulter', 'Ace Master', '100808-10-5619', '4 Ibnu Sina'],
@@ -63,7 +63,7 @@
       G.upsert_('Pertandingan', {
         TournID: r[0], Nama: r[1], Divisyen: r[2], Jenis: r[3], TarikhMula: r[4], TarikhTutup: r[5] === 'Dibuka' ? d(10) : '',
         Lokasi: r[3] === 'Rasmi' ? 'Kuala Lumpur' : 'Atas talian', Yuran: r[3] === 'Terbuka' ? 'RM30 / pasukan' : 'Percuma',
-        Hadiah: 'RM1,000 + sijil', Pautan: '', Status: r[5], Keterangan: 'Format BO3 kumpulan, BO5 akhir.', Awam: 'Ya', SlotMaks: '10',
+        Hadiah: 'RM1,000 + sijil', Pautan: '', Status: r[5], Keterangan: 'Format BO3 kumpulan, BO5 akhir.', Awam: 'Ya', SlotMaks: '10', MinXP: r[0] === 'T-MSSD' ? '250' : '',
         Keputusan: r[6] || '', Pencapaian: r[7] || ''
       });
     });
@@ -115,11 +115,23 @@
     var IMG = G.KAGE_DEMO_IMG;
     if (IMG) {
       var sa = { u: 'SUPERADMIN' };
-      [['g0', 'T-GEMPAK1', 'Juara GEMPAK S1, menang akhir 3-0'], ['g1', 'T-MEL24', 'Skuad MEL KL 2024'], ['g2', 'T-SFC', 'Selangor Future Cup'], ['g3', '', 'Bootcamp KAGE x KEMMAH']]
-        .forEach(function (g) { G.uploadMedia_({ jenis: 'Pertandingan', rujukan: g[1], tajuk: g[2], awam: 'Ya', full: IMG[g[0]], thumb: IMG[g[0]] }, sa); });
+      [['g0', 'T-GEMPAK1', 'Juara GEMPAK S1, menang akhir 3-0', 'Pencapaian'], ['g1', 'T-MEL24', 'Skuad MEL KL 2024', 'Pencapaian'], ['g2', 'T-SFC', 'Selangor Future Cup', 'Pencapaian'], ['g3', '', 'Bootcamp KAGE x KEMMAH', 'Aktiviti'], ['g1', 'T-MEL24', 'Keputusan akhir MEL KL', 'Keputusan'], ['g2', 'T-OEC', 'Podium OEC Cup S1', 'Pencapaian']]
+        .forEach(function (g) { G.uploadMedia_({ jenis: 'Pertandingan', rujukan: g[1], tajuk: g[2], awam: 'Ya', kategori: g[3], full: IMG[g[0]], thumb: IMG[g[0]] }, sa); });
       G.uploadMedia_({ jenis: 'Pemain', rujukan: 'KG0001', full: IMG.p0, thumb: IMG.p0 }, sa);
       G.uploadMedia_({ jenis: 'Pemain', rujukan: 'KG0011', full: IMG.p1, thumb: IMG.p1 }, sa);
     }
+
+    // Peperiksaan PPSA (markah rekaan)
+    var yr = d(0).slice(0, 4);
+    [['KG0001', { BM: 78, BI: 70, MT: 82, SN: 75, PI: 88 }], ['KG0002', { BM: 65, BI: 55, MT: 60, SN: 58, PI: 72 }],
+      ['KG0007', { BM: 52, BI: 41, MT: 32, SN: 38, PI: 60 }], ['KG0009', { BM: 45, BI: 35, MT: 38, SN: 44, PI: 50 }]]
+      .forEach(function (e) { G.upsert_('Peperiksaan', { EID: G.newId_('E'), StudentID: e[0], Tahun: yr, Jenis: 'PPSA', Markah: JSON.stringify(e[1]), Catatan: '', DikemasKini: G.now_() }); });
+    // Permohonan ahli baru (rekaan)
+    [['AIMAN HAKIMI BIN RAZALI', '2', '2 Ibnu Battutah', 'MLBB', 'AimanX', '99887711 (2011)', 'Roamer', 'Epic', '820', '54', 'Tigreal, Khufra'],
+      ['IRFAN DANISH BIN YUSRI', '3', '3 Al-Farabi', 'PUBG', 'IrfnDns', '5188877766', 'Sniper', 'Platinum', '410', '48', 'Kar98k, M416']]
+      .forEach(function (a, i) {
+        G.upsert_('Permohonan', { AppID: 'AP-DEMO' + i, Tarikh: d(-i) + ' 20:10:00', NamaPenuh: a[0], Tingkatan: a[1], Kelas: a[2], Divisyen: a[3], IGN: a[4], GameID: a[5], Role: a[6], RankTertinggi: a[7], MatchPlayed: a[8], WinRate: a[9], HeroUtama: a[10], TelPelajar: '011-1111 22' + i, TelIbuBapa: '012-2222 33' + i, Email: '', Sebab: 'Minat bertanding dan nak belajar strategi pasukan.', Status: 'Baru' });
+      });
 
     G.KAGE_DEMO.markSeeded();
   };
