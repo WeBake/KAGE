@@ -8,7 +8,7 @@
   <meta property="og:title" content="KAGE · Kelab Alagom E-Sports">
   <meta property="og:description" content="Kelab e-sukan SMI Al-Amin Gombak. Bayang yang sentiasa mendampingi kejayaan.">
   <meta property="og:image" content="assets/img/kage-logo.png">
-  <meta name="theme-color" content="#0a0a0e">
+  <meta name="theme-color" content="#eceef3">
   <link rel="icon" href="assets/img/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -51,7 +51,7 @@
 <div class="statbar">
   <div><b id="st-ahli">25+</b><span>Ahli aktif</span></div>
   <div><b>3</b><span>Divisyen game</span></div>
-  <div><b>20+</b><span>Pertandingan disertai</span></div>
+  <div><b id="st-tour">18</b><span>Pertandingan disertai</span></div>
   <div><b>4</b><span>Rakan kerjasama</span></div>
 </div>
 
@@ -105,50 +105,17 @@
   </div>
 </section>
 
-<!-- HEBAHAN DINAMIK (hanya bila API disambung) -->
-<section class="sec hide" id="hebahan">
-  <div class="wrap">
-    <div class="sec-head"><span class="tag-slant">Hebahan</span><h2>Pertandingan akan datang</h2></div>
-    <div class="grid g3" id="hebahan-list"></div>
-  </div>
-</section>
-
-<!-- PERTANDINGAN -->
+<!-- PERTANDINGAN (data dari Google Sheet, urus melalui portal) -->
 <section class="sec" id="pertandingan">
   <div class="wrap">
     <div class="sec-head">
-      <span class="tag-slant">Pertandingan</span>
+      <span class="tag-slant">Laluan Arena</span>
       <h2>Jejak di arena</h2>
+      <p>Setiap pertandingan yang KAGE harungi, dari open tournament kecil sampai liga peringkat negeri dan kebangsaan.</p>
     </div>
-    <div class="legend">
-      <span><i class="hex" style="background:var(--or)"></i>Pertandingan terbuka</span>
-      <span><i class="hex" style="background:var(--cyan)"></i>Kejohanan rasmi</span>
-      <span><i class="hex" style="background:var(--green)"></i>Anjuran KAGE</span>
-    </div>
-    <h3 style="font-size:30px;margin-bottom:16px">2024</h3>
-    <div class="timeline">
-      <div class="tl"><div class="hx hex">7 Jun</div><b>Shark Online</b><span>65/84</span></div>
-      <div class="tl"><div class="hx hex">14 Jun</div><b>Mikasa MLBB</b><span>9/16</span></div>
-      <div class="tl"><div class="hx hex">20 Jun</div><b>PSAS League</b><span>9/48</span></div>
-      <div class="tl"><div class="hx hex">27 Jun</div><b>Kucing Mini Tournament</b><span>33/64</span></div>
-      <div class="tl"><div class="hx hex">28 Jun</div><b>SIY Mini Tournament</b><span>5/32</span></div>
-      <div class="tl"><div class="hx hex rasmi">10 Ogos</div><b>Malaysia E-Sports League (MEL) KL</b><span>4/32</span></div>
-      <div class="tl"><div class="hx hex rasmi">12 Ogos</div><b>MLBB Academy League (MAL MY)</b><span>6/96</span></div>
-      <div class="tl"><div class="hx hex rasmi">26 Ogos</div><b>MDEC Junior Cup</b><span>Team A 13-20/60 · Team B 29-44/60</span></div>
-      <div class="tl"><div class="hx hex">28 Ogos</div><b>Meow Community</b><span>9/13 (Group G)</span></div>
-      <div class="tl"><div class="hx hex">2 Okt</div><b>Conquerors Cup 2024</b><span>3/7 (kumpulan)</span></div>
-      <div class="tl"><div class="hx hex anjuran">13 Nov</div><b>Piala KAGE (GEMPAK S1)</b><span>Juara · 1/21</span></div>
-    </div>
-    <h3 style="font-size:30px;margin:34px 0 16px">2025</h3>
-    <div class="timeline">
-      <div class="tl"><div class="hx hex">31 Jan</div><b>MWL S3</b><span>9-12/32</span></div>
-      <div class="tl"><div class="hx hex">9 Feb</div><b>MLBB Ukhuwah</b><span>4/8</span></div>
-      <div class="tl"><div class="hx hex">16 Feb</div><b>KEP x OHNO</b><span>7-8/40</span></div>
-      <div class="tl"><div class="hx hex anjuran">30 Mei – 1 Jun</div><b>Bootcamp KAGE x KEMMAH</b><span>Kerjasama latihan</span></div>
-      <div class="tl"><div class="hx hex anjuran">10-22 Ogos</div><b>Piala KAGE (GEMPAK S2)</b><span>Anjuran</span></div>
-      <div class="tl"><div class="hx hex">31 Ogos</div><b>OEC Cup S1</b><span>Tempat ke-3</span></div>
-      <div class="tl"><div class="hx hex rasmi">20 Dis</div><b>Selangor Future Cup</b><span>4/16</span></div>
-    </div>
+    <div id="next-up"></div>
+    <div class="arena-filter" id="arena-filter"></div>
+    <div class="arena" id="arena"></div>
   </div>
 </section>
 
@@ -156,23 +123,16 @@
 <section class="sec alt" id="pencapaian">
   <div class="wrap">
     <div class="sec-head"><span class="tag-slant">Pencapaian</span><h2>Bukti di papan skor</h2></div>
-    <div class="grid g3">
-      <div class="card glow ach"><div class="medal">1<sup>st</sup></div><div><b>GEMPAK 24 · Piala KAGE</b><div class="muted small">Juara · menang akhir 3-0. Prizepool RM450 + sijil.</div></div></div>
-      <div class="card ach"><div class="medal bronze">3<sup>rd</sup></div><div><b>OEC Cup Season 1</b><div class="muted small">Tempat ketiga · 2025</div></div></div>
-      <div class="card ach"><div class="medal plain">4<sup>th</sup></div><div><b>Malaysia E-Sports League KL 2024</b><div class="muted small">Tempat ke-4 daripada 32 pasukan</div></div></div>
-      <div class="card ach"><div class="medal plain">4<sup>th</sup></div><div><b>Selangor Future Cup</b><div class="muted small">MSN Selangor x SRG · 4/16</div></div></div>
-      <div class="card ach"><div class="medal plain">4<sup>th</sup></div><div><b>MLBB Ukhuwah (Masjid Usamah)</b><div class="muted small">4/8 · hadiah keseluruhan RM1,000</div></div></div>
-      <div class="card ach"><div class="medal plain">6<sup>th</sup></div><div><b>MLBB Academy League Malaysia</b><div class="muted small">6/96 pasukan seluruh negara</div></div></div>
-    </div>
+    <div class="grid g3" id="hof"></div>
 
     <div class="sec-title"><h2>Akademik ahli <small>Peperiksaan Penggal I</small></h2></div>
     <div class="grid g4">
       <div class="card ring-stat">
-        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#000" stroke-width="12" fill="none"/><circle cx="60" cy="60" r="50" stroke="var(--or)" stroke-width="12" fill="none" stroke-dasharray="314" stroke-dashoffset="143" stroke-linecap="round"/></svg>
+        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#e3e5ec" stroke-width="12" fill="none"/><circle cx="60" cy="60" r="50" stroke="var(--or)" stroke-width="12" fill="none" stroke-dasharray="314" stroke-dashoffset="143" stroke-linecap="round"/></svg>
         <div class="val">12/22</div><div class="small muted">100% lulus semua subjek</div>
       </div>
       <div class="card ring-stat">
-        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#000" stroke-width="12" fill="none"/><circle cx="60" cy="60" r="50" stroke="var(--or)" stroke-width="12" fill="none" stroke-dasharray="314" stroke-dashoffset="100" stroke-linecap="round"/></svg>
+        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#e3e5ec" stroke-width="12" fill="none"/><circle cx="60" cy="60" r="50" stroke="var(--or)" stroke-width="12" fill="none" stroke-dasharray="314" stroke-dashoffset="100" stroke-linecap="round"/></svg>
         <div class="val">15/22</div><div class="small muted">100% lulus subjek teras</div>
       </div>
       <div class="card tile"><div class="v" style="color:var(--or)">10</div><div class="k">Pelajar 6A ke atas</div><p class="small muted">Tiga ahli berada dalam kelompok 15 terbaik tingkatan masing-masing.</p></div>
@@ -261,25 +221,6 @@
 
 <script src="assets/js/config.js"></script>
 <script src="assets/js/api.js"></script>
-<script>
-(function () {
-  document.getElementById('yr').textContent = new Date().getFullYear();
-  if (window.KAGE_API.demo) return; // hebahan dinamik hanya bila API sebenar disambung
-  window.KAGE_API.call('PUBLIC_INFO').then(function (d) {
-    if (d.jumlahAhli) document.getElementById('st-ahli').textContent = d.jumlahAhli;
-    if (!d.upcoming || !d.upcoming.length) return;
-    var list = document.getElementById('hebahan-list');
-    d.upcoming.forEach(function (t) {
-      var c = document.createElement('div'); c.className = 'card tcard ' + (t.Jenis || '').split(' ')[0];
-      var chip = document.createElement('span'); chip.className = 'chip or'; chip.textContent = (t.Divisyen || '') + ' · ' + (t.Jenis || '');
-      var h = document.createElement('h3'); h.textContent = t.Nama;
-      var p = document.createElement('p'); p.className = 'small muted';
-      p.textContent = [t.TarikhMula, t.Lokasi, t.Hadiah].filter(Boolean).join(' · ');
-      c.append(chip, h, p); list.appendChild(c);
-    });
-    document.getElementById('hebahan').classList.remove('hide');
-  }).catch(function () { /* senyap: laman statik tetap berfungsi */ });
-})();
-</script>
+<script src="assets/js/site.js"></script>
 </body>
 </html>

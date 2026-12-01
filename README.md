@@ -54,6 +54,19 @@ Repo → Settings → Pages → Source: branch `main`, folder `/ (root)`. Laman 
 - **Pertandingan**: admin cipta pertandingan (status *Dibuka*) → pelajar klik *Saya nak join* → admin sahkan dalam tab Pertandingan → Peserta → superadmin klik **CSV pendaftaran** atau **Salin untuk Google Sheet** (nama penuh, IC, tarikh lahir, umur, ID game, telefon) untuk isi borang penganjur → lepas tamat, isi Kedudukan & status *Selesai* (XP auto masuk).
 - **Sekatan**: admin tambah sekatan (akademik, disiplin, kehadiran…). Pelajar nampak sebab di portal dan butang join dikunci. Pelajar tanpa borang kebenaran ibu bapa juga auto disekat.
 
+## Urus laman awam (tanpa sentuh kod)
+
+Seksyen **Laluan Arena** dan **Pencapaian** di laman awam dibaca terus dari tab *Pertandingan* dalam Sheet:
+
+- Pertandingan dengan **Papar di laman awam = Ya** dan **Status = Selesai** akan muncul dalam Laluan Arena.
+- **Keputusan KAGE** (cth `4/32`, `9-12/32`) jadi nombor besar di hujung kad.
+- **Pencapaian** (Juara / Naib Johan / Tempat Ketiga / Tempat Keempat / Top 8) beri medal dan masuk Hall of Fame. Juara, naib johan dan ketiga dapat warna emas/perak/gangsa.
+- Pertandingan **Dibuka** + Awam = Ya muncul sebagai banner "Akan datang" dengan countdown.
+
+Sejarah 2024–2025 dari portfolio boleh dimasukkan sekali klik: menu **KAGE → Import sejarah pertandingan (portfolio 2024-2025)**. Selepas itu edit/tambah melalui portal (tab Pertandingan).
+
+Jika API belum disambung, laman guna salinan sejarah portfolio dalam `assets/js/site.js`.
+
 ## Gamifikasi
 
 | Aktiviti | XP |

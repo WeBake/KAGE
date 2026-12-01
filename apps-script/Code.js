@@ -23,7 +23,7 @@ var SHEETS = {
   Users: ['Username', 'Role', 'StudentID', 'NamaPaparan', 'Salt', 'Hash', 'MustChange', 'Aktif', 'LastLogin'],
   Pasukan: ['TeamID', 'Divisyen', 'NamaPasukan', 'Jenis', 'Ahli', 'Catatan'],
   Pertandingan: ['TournID', 'Nama', 'Divisyen', 'Jenis', 'TarikhMula', 'TarikhTutup', 'Lokasi', 'Yuran', 'Hadiah',
-    'Pautan', 'Status', 'Keterangan', 'Awam', 'SlotMaks'],
+    'Pautan', 'Status', 'Keterangan', 'Awam', 'SlotMaks', 'Keputusan', 'Pencapaian'],
   Penyertaan: ['PID', 'TournID', 'StudentID', 'Pasukan', 'Status', 'Kedudukan', 'Skor', 'Catatan', 'TarikhMohon'],
   Latihan: ['LatihanID', 'Divisyen', 'Minggu', 'Tajuk', 'Arahan', 'TarikhAkhir', 'XP'],
   Hantaran: ['HID', 'LatihanID', 'StudentID', 'FileID', 'Catatan', 'Status', 'TarikhHantar', 'DisemakOleh', 'KomenJurulatih'],
@@ -114,6 +114,8 @@ function onOpen() {
     .addItem('1. Setup / baiki struktur Sheet', 'setupSheets')
     .addItem('2. Cipta akaun superadmin', 'createSuperadminPrompt')
     .addItem('Reset kata laluan pengguna', 'resetPasswordPrompt')
+    .addSeparator()
+    .addItem('Import sejarah pertandingan (portfolio 2024-2025)', 'importPortfolioHistory')
     .addToUi();
 }
 
@@ -131,6 +133,44 @@ function createSuperadminPrompt() {
   var res = createUser_({ Username: r.getResponseText(), Role: 'superadmin', NamaPaparan: r.getResponseText() }, 'SETUP');
   ui.alert('Akaun dicipta.\n\nUsername: ' + res.username + '\nKata laluan sementara: ' + res.tempPassword +
     '\n\nAnda akan diminta tukar kata laluan semasa log masuk pertama.');
+}
+
+/** Sejarah pertandingan dari portfolio KAGE. [nama, divisyen, jenis, tarikh, keputusan, pencapaian] */
+var PORTFOLIO_HISTORY = [
+  ['Shark Online', 'MLBB', 'Terbuka', '2024-06-07', '65/84', ''],
+  ['Mikasa MLBB', 'MLBB', 'Terbuka', '2024-06-14', '9/16', ''],
+  ['PSAS League', 'MLBB', 'Terbuka', '2024-06-20', '9/48', ''],
+  ['Kucing Mini Tournament', 'MLBB', 'Terbuka', '2024-06-27', '33/64', ''],
+  ['SIY Mini Tournament', 'MLBB', 'Terbuka', '2024-06-28', '5/32', ''],
+  ['Malaysia E-Sports League (MEL) KL', 'MLBB', 'Rasmi', '2024-08-10', '4/32', 'Tempat Keempat'],
+  ['MLBB Academy League Malaysia (MAL MY)', 'MLBB', 'Rasmi', '2024-08-12', '6/96', 'Top 8'],
+  ['MDEC Junior Cup', 'MLBB', 'Rasmi', '2024-08-26', '13-20/60', ''],
+  ['Meow Community', 'MLBB', 'Terbuka', '2024-08-28', '9/13', ''],
+  ['Conquerors Cup 2024', 'MLBB', 'Terbuka', '2024-10-02', '3/7', ''],
+  ['GAME MLBB Piala KAGE (GEMPAK S1)', 'MLBB', 'Anjuran KAGE', '2024-11-13', '1/21', 'Juara'],
+  ['MWL S3', 'MLBB', 'Terbuka', '2025-01-31', '9-12/32', ''],
+  ['MLBB Ukhuwah (Masjid Usamah)', 'MLBB', 'Terbuka', '2025-02-09', '4/8', 'Tempat Keempat'],
+  ['KEP x OHNO', 'MLBB', 'Terbuka', '2025-02-16', '7-8/40', ''],
+  ['Bootcamp KAGE x KEMMAH', 'MLBB', 'Anjuran KAGE', '2025-05-30', 'Bootcamp', ''],
+  ['GAME MLBB Piala KAGE (GEMPAK S2)', 'MLBB', 'Anjuran KAGE', '2025-08-10', 'Penganjur', ''],
+  ['OEC Cup S1', 'MLBB', 'Terbuka', '2025-08-31', '3', 'Tempat Ketiga'],
+  ['Selangor Future Cup (MSN Selangor x SRG)', 'MLBB', 'Rasmi', '2025-12-20', '4/16', 'Tempat Keempat']
+];
+
+function importPortfolioHistory() {
+  var ada = {};
+  rows_('Pertandingan').forEach(function (r) { ada[r.Nama.toLowerCase()] = 1; });
+  var n = 0;
+  PORTFOLIO_HISTORY.forEach(function (h) {
+    if (ada[h[0].toLowerCase()]) return;
+    upsert_('Pertandingan', {
+      TournID: newId_('T'), Nama: h[0], Divisyen: h[1], Jenis: h[2], TarikhMula: h[3], Keputusan: h[4], Pencapaian: h[5],
+      Status: 'Selesai', Awam: 'Ya'
+    });
+    n++;
+  });
+  try { SpreadsheetApp.getUi().alert(n + ' pertandingan diimport. Yang sudah wujud (nama sama) dilangkau.'); } catch (e) { /* tiada UI */ }
+  return n;
 }
 
 function resetPasswordPrompt() {
@@ -458,7 +498,13 @@ function publicInfo_() {
     .map(function (x) { return pick_(x, ['Nama', 'Divisyen', 'Jenis', 'TarikhMula', 'Lokasi', 'Hadiah', 'Status']); });
   var selesai = {};
   pen.forEach(function (p) { if (p.Status === 'Selesai') selesai[p.TournID] = 1; });
-  return { ahli: counts, jumlahAhli: pel.length, upcoming: upcoming, pertandinganDisertai: Object.keys(selesai).length };
+  var sejarah = tours.filter(function (x) { return x.Awam === 'Ya' && x.Status === 'Selesai'; })
+    .sort(function (a, b) { return a.TarikhMula < b.TarikhMula ? 1 : -1; })
+    .map(function (x) { return pick_(x, ['Nama', 'Divisyen', 'Jenis', 'TarikhMula', 'Lokasi', 'Keputusan', 'Pencapaian']); });
+  return {
+    ahli: counts, jumlahAhli: pel.length, upcoming: upcoming, sejarah: sejarah,
+    pertandinganDisertai: Math.max(Object.keys(selesai).length, sejarah.length)
+  };
 }
 
 /* ============================== PELAJAR ============================== */
@@ -646,6 +692,7 @@ var ENTITY_RULES = {
     oneOf_(o.Status || 'Dibuka', ['Dibuka', 'Ditutup', 'Selesai'], 'Status');
     o.Status = o.Status || 'Dibuka';
     o.Awam = o.Awam === 'Ya' ? 'Ya' : 'Tidak';
+    if (o.Pencapaian !== undefined) oneOf_(o.Pencapaian, KEDUDUKAN, 'Pencapaian');
   },
   Latihan: function (o) {
     req_(o.Tajuk, 'Tajuk latihan');

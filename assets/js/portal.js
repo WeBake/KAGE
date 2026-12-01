@@ -269,7 +269,7 @@
 
   function viewLogin(msg) {
     setWho();
-    var demoHtml = A.demo ? '<div class="card" style="margin-top:16px;background:#1a140b"><b class="small">Akaun demo (kata laluan: kage1234)</b><div class="row" style="margin-top:8px">' +
+    var demoHtml = A.demo ? '<div class="card demo-box"><b class="small">Akaun demo (kata laluan: kage1234)</b><div class="row" style="margin-top:8px">' +
       [['KG0001', 'Pelajar'], ['KG0006', 'Pelajar disekat'], ['PENGURUS', 'Admin'], ['SUPERADMIN', 'Superadmin']].map(function (a) {
         return '<button type="button" class="btn dark xs" data-demo="' + a[0] + '">' + esc(a[1]) + '</button>';
       }).join('') + '</div><p class="small muted" style="margin:8px 0 0">Data demo disimpan dalam browser ini sahaja. <button type="button" class="linkbtn" data-reset>Reset demo</button></p></div>' : '';
@@ -378,7 +378,7 @@
       '<div class="row" style="margin-top:8px"><span class="chip or">' + esc(gameName(me.Divisyen)) + '</span><span class="chip">' + esc(me.Role || 'Role belum ditetapkan') + '</span><span class="chip gold">' + esc(me.RankTertinggi || '—') + '</span></div>' +
       '<div class="xpbar"><i style="width:' + (pct * 100).toFixed(1) + '%"></i></div>' +
       '<div class="small muted" style="margin-top:6px">' + (lv.next ? '<b style="color:var(--text)">' + (lv.nextMin - s.xp) + ' XP</b> lagi untuk naik ke <b style="color:var(--or)">' + esc(lv.next) + '</b>' : 'Tahap tertinggi dicapai. Anda bayang paling gelap di KAGE.') + '</div></div>' +
-      '<div class="lvl-ring"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="54" stroke="#0c0c11" stroke-width="10" fill="none"/><circle cx="64" cy="64" r="54" stroke="url(#gx)" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '"/><defs><linearGradient id="gx"><stop offset="0" stop-color="#f9941e"/><stop offset="1" stop-color="#ffd08a"/></linearGradient></defs></svg>' +
+      '<div class="lvl-ring"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="54" stroke="rgba(255,255,255,.12)" stroke-width="10" fill="none"/><circle cx="64" cy="64" r="54" stroke="url(#gx)" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '"/><defs><linearGradient id="gx"><stop offset="0" stop-color="#f9941e"/><stop offset="1" stop-color="#ffd08a"/></linearGradient></defs></svg>' +
       '<div class="in"><div><b>' + s.xp + '</b><span>XP · ' + esc(lv.name) + '</span></div></div></div>' +
       '</div>' +
 
@@ -449,7 +449,7 @@
         return '<div class="card lcard"><div class="top"><div><div class="small muted">' + esc(l.Minggu) + ' · ' + esc(gameName(l.Divisyen)) + '</div><h3>' + esc(l.Tajuk) + '</h3></div>' + chip + '</div>' +
           '<p style="margin:8px 0">' + esc(l.Arahan) + '</p>' +
           '<div class="small muted">' + ic('cal') + ' Hantar sebelum ' + esc(fmtD(l.TarikhAkhir)) + '</div>' +
-          (l.komen ? '<div class="small" style="margin-top:8px;padding:8px 10px;background:#0c0c11;border-radius:8px"><b>Komen jurulatih:</b> ' + esc(l.komen) + '</div>' : '') +
+          (l.komen ? '<div class="small note"><b>Komen jurulatih:</b> ' + esc(l.komen) + '</div>' : '') +
           (canSubmit ? '<div class="up" data-lid="' + esc(l.LatihanID) + '" style="margin-top:12px">' +
             '<label class="drop">' + ic('upload') + ' <span data-ph>' + (st === 'Menunggu' ? 'Tukar screenshot' : 'Pilih screenshot keputusan') + '</span><input type="file" accept="image/*" hidden></label>' +
             '<input class="inp" data-note placeholder="Catatan ringkas (pilihan): cth K/D/A, hero" maxlength="300" style="margin-top:8px">' +
@@ -470,7 +470,7 @@
         var md = MEDAL[h.Kedudukan];
         return '<div class="card ach"><div class="medal ' + (md ? md[0] : 'plain') + '" style="width:58px;height:58px;font-size:28px">' + (md ? md[1] : ic('flag')) + '</div>' +
           '<div style="flex:1"><b>' + esc(h.Nama) + '</b><div class="small muted">' + esc(fmtD(h.TarikhMula)) + ' · ' + esc(h.Jenis) + (h.Pasukan ? ' · ' + esc(h.Pasukan) : '') + '</div></div>' +
-          '<div style="text-align:right">' + (h.Kedudukan ? '<b style="color:var(--or)">' + esc(h.Kedudukan) + '</b>' : statusChip(h.Status)) + (h.Skor ? '<div class="small muted">' + esc(h.Skor) + '</div>' : '') + '</div></div>';
+          '<div style="text-align:right">' + (h.Kedudukan ? '<b style="color:var(--ort)">' + esc(h.Kedudukan) + '</b>' : statusChip(h.Status)) + (h.Skor ? '<div class="small muted">' + esc(h.Skor) + '</div>' : '') + '</div></div>';
       }).join('') + '</div>' : '<div class="empty">Belum ada rekod. Pertandingan pertama anda sedang menunggu.</div>');
   }
 
@@ -494,20 +494,20 @@
     var top = list.slice(0, 3);
     function pod(r, i) {
       if (!r) return '<div class="p p' + (i + 1) + '"></div>';
-      return '<div class="p p' + (i + 1) + '"><div class="blk"><div class="pos">' + (i + 1) + '</div><div class="n">' + esc(r.IGN) + '</div><div class="small muted">' + esc(gameName(r.Divisyen)) + ' · ' + esc(r.level) + '</div><div style="font-family:var(--font-d);font-size:28px;color:var(--or)">' + esc(r.xp) + ' XP</div></div></div>';
+      return '<div class="p p' + (i + 1) + '"><div class="blk"><div class="pos">' + (i + 1) + '</div><div class="n">' + esc(r.IGN) + '</div><div class="small muted">' + esc(gameName(r.Divisyen)) + ' · ' + esc(r.level) + '</div><div style="font-family:var(--font-d);font-size:28px;color:var(--ort)">' + esc(r.xp) + ' XP</div></div></div>';
     }
     return '<div class="row between" style="margin-bottom:14px"><h2 style="font-size:40px">Papan ranking</h2><div class="row">' +
       '<button class="btn xs ' + (ST.lbScope === 'semua' ? '' : 'dark') + '" data-scope="semua">Semua</button>' +
       '<button class="btn xs ' + (ST.lbScope === 'div' ? '' : 'dark') + '" data-scope="div">' + esc(gameName(d.me.Divisyen)) + '</button></div></div>' +
       '<div class="podium">' + pod(top[1], 1) + pod(top[0], 0) + pod(top[2], 2) + '</div>' +
       '<div class="card" style="padding:4px 10px"><table class="lb"><tbody>' + list.map(function (r, i) {
-        return '<tr class="' + (r.me ? 'me' : '') + '"><td class="pos">' + (i + 1) + '</td><td><b>' + esc(r.IGN) + '</b>' + (r.me ? ' <span class="chip or">Anda</span>' : '') + '<div class="small muted">' + esc(gameName(r.Divisyen)) + ' · ' + esc(r.Role) + '</div></td><td class="small">' + (r.streak ? '<span style="color:var(--or)">' + ic('flame') + ' ' + esc(r.streak) + '</span>' : '') + '</td><td><span class="chip">' + esc(r.level) + '</span></td><td class="xp">' + esc(r.xp) + '</td></tr>';
+        return '<tr class="' + (r.me ? 'me' : '') + '"><td class="pos">' + (i + 1) + '</td><td><b>' + esc(r.IGN) + '</b>' + (r.me ? ' <span class="chip or">Anda</span>' : '') + '<div class="small muted">' + esc(gameName(r.Divisyen)) + ' · ' + esc(r.Role) + '</div></td><td class="small">' + (r.streak ? '<span style="color:var(--ort)">' + ic('flame') + ' ' + esc(r.streak) + '</span>' : '') + '</td><td><span class="chip">' + esc(r.level) + '</span></td><td class="xp">' + esc(r.xp) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Cara kumpul XP</h3><dl class="kv">' +
       '<dt>Latihan lulus</dt><dd>+5 hingga +15 XP (ikut latihan)</dd><dt>Sertai pertandingan</dt><dd>+20 XP</dd><dt>Juara</dt><dd>+100 XP</dd><dt>Naib johan</dt><dd>+75 XP</dd><dt>Tempat ketiga</dt><dd>+60 XP</dd><dt>Tempat keempat</dt><dd>+45 XP</dd><dt>Top 8</dt><dd>+30 XP</dd></dl></div>' +
       '<div class="card"><h3>Tahap ninja</h3>' + d.levels.map(function (l) {
         var on = d.stats.xp >= l.min;
-        return '<div class="member"><b style="' + (on ? 'color:var(--or)' : '') + '">' + esc(l.n) + '</b><span class="small muted">' + l.min + ' XP' + (on ? ' ' + ic('check') : '') + '</span></div>';
+        return '<div class="member"><b style="' + (on ? 'color:var(--ort)' : '') + '">' + esc(l.n) + '</b><span class="small muted">' + l.min + ' XP' + (on ? ' ' + ic('check') : '') + '</span></div>';
       }).join('') + '</div></div>';
   }
 
@@ -630,7 +630,7 @@
           '<button class="btn green xs" data-pen="' + esc(p.PID) + '" data-st="Diluluskan">Lulus</button><button class="btn dark xs" data-pen="' + esc(p.PID) + '" data-st="Ditolak">Tolak</button></div></div>';
       }).join('') : '<div class="empty">Tiada permohonan baharu</div>') + '</div>' +
       '<div class="card"><h3>Ranking XP teratas</h3>' + top.map(function (s, i) {
-        return '<div class="member"><div><b>#' + (i + 1) + ' ' + esc(s.IGN) + '</b><div class="small muted">' + esc(gameName(s.Divisyen)) + ' · ' + esc(s.level) + (s.streak ? ' · streak ' + s.streak : '') + '</div></div><b style="color:var(--or)">' + esc(s.xp) + ' XP</b></div>';
+        return '<div class="member"><div><b>#' + (i + 1) + ' ' + esc(s.IGN) + '</b><div class="small muted">' + esc(gameName(s.Divisyen)) + ' · ' + esc(s.level) + (s.streak ? ' · streak ' + s.streak : '') + '</div></div><b style="color:var(--ort)">' + esc(s.xp) + ' XP</b></div>';
       }).join('') + '</div></div>' +
       (sek.length ? '<div class="card" style="margin-top:16px"><h3>Ahli tidak layak bertanding</h3><div class="row">' + sek.map(function (s) {
         return '<span class="chip red">' + esc(s.IGN) + (s.ConsentIbuBapa !== 'Ya' ? ' · tiada kebenaran ibu bapa' : '') + '</span>';
@@ -757,6 +757,8 @@
     { k: 'Pautan', l: 'Pautan poster / peraturan (https://)', full: 1 },
     { k: 'Status', l: 'Status', t: 'select', o: ['Dibuka', 'Ditutup', 'Selesai'] },
     { k: 'Awam', l: 'Papar di laman awam?', t: 'select', o: [['Tidak', 'Tidak'], ['Ya', 'Ya']] },
+    { k: 'Keputusan', l: 'Keputusan KAGE (laman awam)', ph: 'cth: 4/32 atau 9-12/32', hint: 'Isi selepas tamat. Format kedudukan/jumlah pasukan.' },
+    { k: 'Pencapaian', l: 'Pencapaian (medal di laman)', t: 'select', o: CFG.KEDUDUKAN.map(function (x) { return [x, x || '— tiada medal —']; }) },
     { k: 'Keterangan', l: 'Keterangan untuk pelajar', t: 'textarea', full: 1 }
   ];
 

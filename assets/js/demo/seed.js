@@ -49,11 +49,11 @@
     });
 
     var T = [
-      ['T-MEL24', 'Malaysia E-Sports League (MEL) KL 2024', 'MLBB', 'Rasmi', '2024-08-10', 'Selesai'],
-      ['T-GEMPAK1', 'GAME MLBB Piala KAGE (GEMPAK S1)', 'MLBB', 'Anjuran KAGE', '2024-11-13', 'Selesai'],
-      ['T-UKHWAH', 'MLBB Ukhuwah (Masjid Usamah)', 'MLBB', 'Terbuka', '2025-02-09', 'Selesai'],
-      ['T-OEC', 'OEC Cup S1', 'MLBB', 'Terbuka', '2025-08-31', 'Selesai'],
-      ['T-SFC', 'Selangor Future Cup (MSN Selangor x SRG)', 'MLBB', 'Rasmi', '2025-12-20', 'Selesai'],
+      ['T-MEL24', 'Malaysia E-Sports League (MEL) KL', 'MLBB', 'Rasmi', '2024-08-10', 'Selesai', '4/32', 'Tempat Keempat'],
+      ['T-GEMPAK1', 'GAME MLBB Piala KAGE (GEMPAK S1)', 'MLBB', 'Anjuran KAGE', '2024-11-13', 'Selesai', '1/21', 'Juara'],
+      ['T-UKHWAH', 'MLBB Ukhuwah (Masjid Usamah)', 'MLBB', 'Terbuka', '2025-02-09', 'Selesai', '4/8', 'Tempat Keempat'],
+      ['T-OEC', 'OEC Cup S1', 'MLBB', 'Terbuka', '2025-08-31', 'Selesai', '3', 'Tempat Ketiga'],
+      ['T-SFC', 'Selangor Future Cup (MSN Selangor x SRG)', 'MLBB', 'Rasmi', '2025-12-20', 'Selesai', '4/16', 'Tempat Keempat'],
       ['T-MSSD', 'Kejohanan E-Sukan MSSD Gombak 2026', 'MLBB', 'Rasmi', d(18), 'Dibuka'],
       ['T-PUBGOPEN', 'PUBGM Campus Clash Open', 'PUBG', 'Terbuka', d(25), 'Dibuka'],
       ['T-EFC', 'eFootball Schools Cup Selangor', 'EFOOTBALL', 'Terbuka', d(32), 'Dibuka'],
@@ -63,9 +63,11 @@
       G.upsert_('Pertandingan', {
         TournID: r[0], Nama: r[1], Divisyen: r[2], Jenis: r[3], TarikhMula: r[4], TarikhTutup: r[5] === 'Dibuka' ? d(10) : '',
         Lokasi: r[3] === 'Rasmi' ? 'Kuala Lumpur' : 'Atas talian', Yuran: r[3] === 'Terbuka' ? 'RM30 / pasukan' : 'Percuma',
-        Hadiah: 'RM1,000 + sijil', Pautan: '', Status: r[5], Keterangan: 'Format BO3 kumpulan, BO5 akhir.', Awam: 'Ya', SlotMaks: '10'
+        Hadiah: 'RM1,000 + sijil', Pautan: '', Status: r[5], Keterangan: 'Format BO3 kumpulan, BO5 akhir.', Awam: 'Ya', SlotMaks: '10',
+        Keputusan: r[6] || '', Pencapaian: r[7] || ''
       });
     });
+    G.importPortfolioHistory(); // isi baki sejarah portfolio (yang namanya belum wujud)
 
     function pen(t, sid, st, ked, skor, pas) {
       G.upsert_('Penyertaan', { PID: G.newId_('P'), TournID: t, StudentID: sid, Pasukan: pas || 'KAGE A', Status: st, Kedudukan: ked || '', Skor: skor || '', Catatan: '', TarikhMohon: '2025-01-01 10:00:00' });
