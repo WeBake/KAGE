@@ -74,6 +74,16 @@ Jika API belum disambung, laman guna salinan sejarah portfolio dalam `assets/js/
 - **Avatar ikut game**: pemain tanpa foto dapat avatar heksagon. MLBB ungu-emas dengan lambang pedang, PUBG hijau tentera-oren dengan crosshair, eFootball hijau padang-biru dengan bola. Pemain yang ada foto pun dapat lencana game di bucu avatar.
 - **Akademik** (superadmin sahaja): rekod keputusan peperiksaan ahli. Tidak dipaparkan di laman awam atau kepada pelajar/admin.
 
+## Import pukal ahli sedia ada
+
+Tab **Pelajar** → **Import pukal** (superadmin):
+1. Muat turun templat CSV, isi dalam Google Sheet/Excel (satu baris satu pelajar). Wajib: Nama Penuh & Divisyen.
+2. Muat naik fail CSV **atau** salin sel dari Google Sheet dan tampal terus.
+3. **Semak data**: server semak setiap baris (format IC, telefon, IC/IGN berulang) tanpa menulis apa-apa.
+4. **Daftar**: akaun dijana sekali gus. Muat turun senarai ID + kata laluan sementara (dipapar sekali sahaja), edar secara peribadi, kemudian padam fail tersebut.
+
+Tajuk lajur fleksibel (cth "No IC", "Tel Ibu Bapa", "Kebenaran"). Divisyen boleh ditulis "Mobile Legends", "PUBG Mobile", "eFootball". Jika Excel buang 0 di depan IC/telefon, sistem betulkan secara automatik. Maksimum 150 baris setiap import.
+
 ## Permohonan ahli baru
 
 Borang awam di `daftar.html` (butang **Sertai KAGE** di laman utama & portal). Pelajar isi divisyen, IGN, ID game, role, rank, statistik (match & win rate), maklumat hubungan dan screenshot profil (pilihan). **No. IC tidak diminta** di peringkat ini.
@@ -121,6 +131,8 @@ Tahap: Genin (0) → Chunin (150) → Jonin (400) → Sannin (800) → Kage (150
 9. Borang kebenaran ibu bapa: `docs/borang-kebenaran-ibubapa.md`.
 
 **Tanggungjawab cikgu**: simpan fail CSV eksport dengan selamat dan padam lepas guna; nyahaktif/padam data alumni dalam tempoh yang dinyatakan dalam notis privasi.
+
+Laporan semakan sekuriti terkini: `docs/SEMAKAN-SEKURITI.md`.
 
 ## Ujian tempatan
 

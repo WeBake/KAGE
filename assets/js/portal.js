@@ -770,7 +770,7 @@
     });
     view.innerHTML = '<div class="toolbar"><div class="row"><input class="inp" id="pq" placeholder="Cari nama / IGN / ID / kelas" value="' + esc(ST.pq || '') + '">' +
       '<select class="inp" id="pd" style="max-width:180px"><option value="">Semua divisyen</option>' + divOpts(false).map(function (o) { return '<option value="' + o[0] + '"' + (fd === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="row"><button class="btn dark sm" data-act="promote" title="Akhir tahun">' + ic('chart') + ' Naik tingkatan</button><button class="btn dark sm" data-act="csv">' + ic('down') + ' CSV</button><button class="btn sm" data-act="add">' + ic('plus') + ' Tambah ahli</button></div></div>' +
+      '<div class="row"><button class="btn dark sm" data-act="promote" title="Akhir tahun">' + ic('chart') + ' Naik tingkatan</button><button class="btn dark sm" data-act="import">' + ic('upload') + ' Import pukal</button><button class="btn dark sm" data-act="csv">' + ic('down') + ' CSV</button><button class="btn sm" data-act="add">' + ic('plus') + ' Tambah ahli</button></div></div>' +
       '<p class="small muted" style="margin-top:-4px">' + ic('shield') + ' Data peribadi. Setiap kali senarai ini dibuka atau dieksport, ia direkod dalam log audit. IC disorok, klik untuk lihat.</p>' +
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Nama penuh</th><th>Div</th><th>IGN / ID game</th><th>Role · Rank</th><th>Ting. / Kelas</th><th>IC · Umur</th><th>Tel pelajar</th><th>Tel ibu bapa</th><th>Kebenaran</th><th>Status</th><th></th></tr></thead><tbody>' +
       (list.length ? list.map(function (s) {
@@ -792,6 +792,7 @@
         downloadCSV('KAGE_ahli_' + new Date().toISOString().slice(0, 10), list, [['StudentID', 'ID'], ['NamaPenuh', 'Nama Penuh'], ['Divisyen', 'Divisyen'], ['IGN', 'IGN'], ['GameID', 'ID Game'], ['Role', 'Role'], ['RankTertinggi', 'Rank Tertinggi'], ['IC', 'No IC'], ['TarikhLahir', 'Tarikh Lahir'], ['Umur', 'Umur'], ['Kelas', 'Kelas'], ['TelPelajar', 'Tel Pelajar'], ['TelIbuBapa', 'Tel Ibu Bapa'], ['Email', 'Emel'], ['ConsentIbuBapa', 'Kebenaran Ibu Bapa'], ['Status', 'Status']]);
         toast('CSV dimuat turun. Simpan dengan selamat & padam bila tak perlu.'); return;
       }
+      if (act && act.dataset.act === 'import') return bulkImport();
       if (act && act.dataset.act === 'promote') {
         if (!(await confirmBox('Naik tingkatan semua ahli aktif? T1-T4 naik satu tingkatan (digit kelas dikemas kini). T5 jadi Alumni dan akaun dinyahaktif. Buat sekali sahaja di akhir tahun.', 'Naik tingkatan'))) return;
         var pr = await busy(act, function () { return A.call('PROMOTE_STUDENTS'); });
@@ -832,6 +833,127 @@
         if (r.created) showCredentials(r.created.username, r.created.tempPassword);
       }
     });
+  }
+
+  /* ---------- Import pukal pelajar (CSV / tampal dari Google Sheet) ---------- */
+  var IMPORT_COLS = [['NamaPenuh', 'Nama Penuh', 1], ['Divisyen', 'Divisyen', 1], ['IGN', 'IGN'], ['GameID', 'ID Game'], ['Role', 'Role'], ['RankTertinggi', 'Rank Tertinggi'],
+    ['IC', 'No IC'], ['Tingkatan', 'Tingkatan'], ['Kelas', 'Kelas'], ['TelPelajar', 'Tel Pelajar'], ['TelIbuBapa', 'Tel Ibu Bapa'], ['Email', 'Emel'],
+    ['ConsentIbuBapa', 'Kebenaran Ibu Bapa'], ['TarikhConsent', 'Tarikh Kebenaran'], ['Catatan', 'Catatan']];
+  var HEADER_ALIAS = {
+    namapenuh: 'NamaPenuh', nama: 'NamaPenuh', name: 'NamaPenuh', fullname: 'NamaPenuh', divisyen: 'Divisyen', divisyengame: 'Divisyen', game: 'Divisyen', division: 'Divisyen',
+    ign: 'IGN', ingamename: 'IGN', namadalamgame: 'IGN', idgame: 'GameID', gameid: 'GameID', id: 'GameID', role: 'Role', ranktertinggi: 'RankTertinggi', rank: 'RankTertinggi', highestrank: 'RankTertinggi',
+    ic: 'IC', noic: 'IC', nokp: 'IC', mykad: 'IC', nokadpengenalan: 'IC', tingkatan: 'Tingkatan', ting: 'Tingkatan', form: 'Tingkatan', kelas: 'Kelas', class: 'Kelas',
+    telpelajar: 'TelPelajar', notelpelajar: 'TelPelajar', telefonpelajar: 'TelPelajar', nopelajar: 'TelPelajar', telibubapa: 'TelIbuBapa', notelibubapa: 'TelIbuBapa', telefonibubapa: 'TelIbuBapa', telwaris: 'TelIbuBapa', notelwaris: 'TelIbuBapa', noibubapa: 'TelIbuBapa',
+    email: 'Email', emel: 'Email', emelpelajar: 'Email', consentibubapa: 'ConsentIbuBapa', kebenaranibubapa: 'ConsentIbuBapa', kebenaran: 'ConsentIbuBapa', consent: 'ConsentIbuBapa',
+    tarikhconsent: 'TarikhConsent', tarikhkebenaran: 'TarikhConsent', catatan: 'Catatan', nota: 'Catatan'
+  };
+  function parseDelimited(text) {
+    text = String(text || '').replace(/^\ufeff/, '');
+    var first = text.split(/\r?\n/)[0] || '';
+    var delim = first.indexOf('\t') >= 0 ? '\t' : (first.split(';').length > first.split(',').length ? ';' : ',');
+    var rows = [], row = [], cell = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+        else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === delim) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); cell = '';
+        if (row.some(function (x) { return x.trim() !== ''; })) rows.push(row);
+        row = [];
+      } else cell += c;
+    }
+    row.push(cell);
+    if (row.some(function (x) { return x.trim() !== ''; })) rows.push(row);
+    return rows;
+  }
+  function normDiv(v) {
+    var x = String(v || '').toLowerCase().replace(/[^a-z]/g, '');
+    if (/mlbb|mobilelegend/.test(x)) return 'MLBB';
+    if (/pubg/.test(x)) return 'PUBG';
+    if (/football|efootball|pes/.test(x)) return 'EFOOTBALL';
+    return String(v || '').trim();
+  }
+  function fixDigits(v, kind) {
+    var s = String(v || '').trim();
+    if (!s) return s;
+    if (/e\+/i.test(s)) return s; // nombor saintifik dari Excel: biar server tolak supaya cikgu betulkan
+    var d = s.replace(/\D/g, '');
+    if (kind === 'ic' && d.length === 11) return '0' + d;            // Excel buang 0 depan (lahir 2000-2009)
+    if (kind === 'tel' && /^1\d{8,9}$/.test(d) && d === s.replace(/[\s-]/g, '')) return '0' + s; // Excel buang 0 depan
+    return s;
+  }
+  function toRecords(rows) {
+    if (rows.length < 2) throw new Error('Fail perlu baris tajuk + sekurang-kurangnya satu pelajar');
+    var map = rows[0].map(function (h) { return HEADER_ALIAS[String(h).toLowerCase().replace(/[^a-z]/g, '')] || ''; });
+    if (map.indexOf('NamaPenuh') < 0 || map.indexOf('Divisyen') < 0) throw new Error('Lajur "Nama Penuh" dan "Divisyen" wajib ada. Guna templat.');
+    return rows.slice(1).map(function (r) {
+      var o = {};
+      map.forEach(function (k, i) { if (k) o[k] = String(r[i] === undefined ? '' : r[i]).trim(); });
+      o.Divisyen = normDiv(o.Divisyen);
+      if (o.IC) o.IC = fixDigits(o.IC, 'ic');
+      if (o.TelPelajar) o.TelPelajar = fixDigits(o.TelPelajar, 'tel');
+      if (o.TelIbuBapa) o.TelIbuBapa = fixDigits(o.TelIbuBapa, 'tel');
+      if (o.TarikhConsent && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(o.TarikhConsent)) {
+        var p = o.TarikhConsent.split('/'); o.TarikhConsent = p[2] + '-' + ('0' + p[1]).slice(-2) + '-' + ('0' + p[0]).slice(-2);
+      }
+      return o;
+    });
+  }
+  function bulkImport() {
+    var recs = null;
+    var m = modal('Import pukal ahli', '' +
+      '<div class="steps stack">' +
+      '<div class="card"><h3>Sediakan data</h3><p class="small" style="margin:0">Muat turun templat, isi dalam Google Sheet atau Excel (satu baris satu pelajar), kemudian simpan sebagai CSV, <b>atau</b> terus salin sel dari Google Sheet dan tampal di bawah.</p>' +
+      '<ul class="small muted" style="margin:8px 0 0;padding-left:18px"><li>Wajib: <b>Nama Penuh</b>, <b>Divisyen</b> (MLBB / PUBG / EFOOTBALL). Lajur lain pilihan.</li><li>Dalam Excel, format lajur No IC dan telefon sebagai <b>Text</b> supaya 0 di depan tak hilang.</li><li>Tarikh kebenaran: DD/MM/YYYY atau YYYY-MM-DD. Kebenaran Ibu Bapa: Ya / Tidak.</li><li>Maksimum 150 pelajar setiap import.</li></ul>' +
+      '<button class="btn dark sm" data-tpl style="margin-top:10px">' + ic('down') + ' Muat turun templat CSV</button></div>' +
+      '<div class="card"><h3>Masukkan fail atau tampal</h3><label class="drop">' + ic('upload') + ' <span data-fl>Pilih fail .csv</span><input type="file" accept=".csv,.tsv,.txt,text/csv" hidden data-file></label>' +
+      '<textarea class="inp" data-paste rows="5" placeholder="...atau tampal di sini (termasuk baris tajuk)" style="margin-top:10px;font-family:ui-monospace,monospace;font-size:12.5px"></textarea>' +
+      '<button class="btn sm" data-check style="margin-top:10px">' + ic('check') + ' Semak data</button></div>' +
+      '<div data-out></div></div>', { wide: true });
+    var out = m.body.querySelector('[data-out]');
+    m.body.querySelector('[data-tpl]').onclick = function () {
+      downloadCSV('Templat_Import_Ahli_KAGE', [
+        { NamaPenuh: 'AHMAD CONTOH BIN ALI', Divisyen: 'MLBB', IGN: 'Contoh.GG', GameID: '12345678 (2001)', Role: 'Jungler', RankTertinggi: 'Mythic', IC: '100314-10-5521', Tingkatan: '4', Kelas: '4 Ibnu Sina', TelPelajar: '011-1234 5678', TelIbuBapa: '012-1234 5678', Email: '', ConsentIbuBapa: 'Ya', TarikhConsent: '15/01/2026', Catatan: '' },
+        { NamaPenuh: 'BUANG BARIS CONTOH INI', Divisyen: 'PUBG', IGN: 'ContohPUBG', GameID: '5123456789', Role: 'Sniper', RankTertinggi: 'Ace', IC: '', Tingkatan: '3', Kelas: '3 Al-Farabi', TelPelajar: '', TelIbuBapa: '013-1234 5678', Email: '', ConsentIbuBapa: 'Tidak', TarikhConsent: '', Catatan: '' }
+      ], IMPORT_COLS);
+    };
+    m.body.querySelector('[data-file]').onchange = function (e) {
+      var f = e.target.files[0];
+      if (!f) return;
+      if (f.size > 1024 * 1024) return toast('Fail terlalu besar (maks 1MB)', true);
+      var rd = new FileReader();
+      rd.onload = function () { m.body.querySelector('[data-paste]').value = rd.result; m.body.querySelector('[data-fl]').textContent = f.name; };
+      rd.readAsText(f, 'utf-8');
+    };
+    function table(res, done) {
+      return '<div class="tbl-wrap" style="max-height:340px;overflow:auto"><table class="tbl"><thead><tr><th>#</th><th>Nama</th><th>IGN</th><th>Div</th><th>Status</th>' + (done ? '<th>ID</th>' : '') + '</tr></thead><tbody>' +
+        res.results.map(function (r) {
+          return '<tr><td>' + r.row + '</td><td>' + esc(r.NamaPenuh) + '</td><td>' + esc(r.IGN) + '</td><td>' + esc(r.Divisyen || '') + '</td><td>' +
+            (r.ok ? '<span class="chip green">' + (done ? 'Didaftar' : 'OK') + '</span>' : '<span class="chip red">Gagal</span> <span class="small">' + esc(r.error) + '</span>') + '</td>' + (done ? '<td><b>' + esc(r.StudentID || '') + '</b></td>' : '') + '</tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    m.body.querySelector('[data-check]').onclick = async function () {
+      try { recs = toRecords(parseDelimited(m.body.querySelector('[data-paste]').value)); }
+      catch (er) { out.innerHTML = '<div class="banner bad"><div>' + esc(er.message) + '</div></div>'; return; }
+      var res = await busy(this, function () { return A.call('IMPORT_STUDENTS', { rows: recs, dryRun: true }); });
+      out.innerHTML = '<div class="card"><h3>Semak keputusan</h3><p class="small"><b>' + res.ok + '</b> sedia diimport, <b style="color:var(--red)">' + res.gagal + '</b> ada masalah (akan dilangkau). Betulkan baris gagal dalam fail dan semak semula, atau teruskan.</p>' + table(res, false) +
+        (res.ok ? '<button class="btn green" data-go style="margin-top:12px">' + ic('check') + ' Daftar ' + res.ok + ' ahli sekarang</button>' : '') + '</div>';
+      var go = out.querySelector('[data-go]');
+      if (go) go.onclick = async function () {
+        var fin = await busy(go, function () { return A.call('IMPORT_STUDENTS', { rows: recs, dryRun: false }); });
+        var acc = fin.results.filter(function (r) { return r.ok; });
+        out.innerHTML = '<div class="card"><h3>Selesai</h3><p class="small"><b>' + fin.ok + '</b> ahli didaftarkan. Kata laluan sementara dipaparkan <b>sekali sahaja</b>. Muat turun senarai akaun sekarang dan edarkan secara peribadi, kemudian <b>padam fail tersebut</b>.</p>' +
+          '<button class="btn" data-acc>' + ic('down') + ' Muat turun senarai akaun (ID + kata laluan sementara)</button>' + table(fin, true) + '</div>';
+        out.querySelector('[data-acc]').onclick = function () {
+          downloadCSV('Akaun_KAGE_SULIT_' + new Date().toISOString().slice(0, 10), acc, [['StudentID', 'ID Ahli'], ['NamaPenuh', 'Nama'], ['IGN', 'IGN'], ['Divisyen', 'Divisyen'], ['tempPassword', 'Kata Laluan Sementara']]);
+        };
+        ST.full = null; refresh();
+      };
+    };
   }
 
   function showCredentials(u, p) {
@@ -958,7 +1080,7 @@
         return '<div class="card" data-hid="' + esc(h.HID) + '"><div class="row between"><b>' + esc(h.IGN) + '</b><span class="chip">' + esc(gameName(h.Divisyen)) + '</span></div>' +
           '<div class="small muted">' + esc(h.Tajuk) + ' · ' + esc(fmtD(h.TarikhHantar)) + '</div>' +
           (h.Catatan ? '<p class="small" style="margin:6px 0">"' + esc(h.Catatan) + '"</p>' : '') +
-          (A.demo ? '<p class="small muted">(Mod demo: fail SS tak disimpan)</p>' : (url ? '<a class="btn dark xs" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" style="margin:6px 0">' + ic('eye') + ' Lihat SS di Drive</a>' : '')) +
+          (A.demo ? '<p class="small muted">(Mod demo: fail SS tak disimpan)</p>' : (url ? '<button class="btn dark xs" data-ssv="' + esc(h.HID) + '" style="margin:6px 0">' + ic('eye') + ' Lihat SS</button>' : '')) +
           '<input class="inp" data-komen placeholder="Komen ringkas (pilihan)" style="margin:8px 0">' +
           '<div class="row"><button class="btn green xs" data-rv="Lulus">' + ic('check') + ' Lulus</button><button class="btn red xs" data-rv="Ditolak">Tolak</button></div></div>';
       }).join('') + '</div>' : '<div class="empty">Tiada SS menunggu. Bagus.</div>') +
@@ -974,6 +1096,15 @@
 
     view.onclick = async function (e) {
       var t = e.target;
+      var sv = t.closest('[data-ssv]');
+      if (sv) {
+        var mm = modal('Screenshot latihan', '<div class="lb-img"><div class="spin"></div></div>', { wide: true });
+        A.call('SS_VIEW', { hid: sv.dataset.ssv }).then(function (r) {
+          var bx = mm.body.querySelector('.lb-img'); bx.textContent = '';
+          var im = document.createElement('img'); if (String(r.data).indexOf('data:image/') === 0) im.src = r.data; bx.appendChild(im);
+        }).catch(function (er) { mm.body.querySelector('.lb-img').textContent = er.message; });
+        return;
+      }
       var rv = t.closest('[data-rv]');
       if (rv) {
         var card = rv.closest('[data-hid]');
@@ -1214,7 +1345,7 @@
     view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Galeri pertandingan</h2></div>' +
       '<div class="card" style="margin-bottom:16px"><div class="form-grid">' +
       '<label class="f">Pertandingan<select id="up-t"><option value="">— umum / tiada —</option>' + tours.map(function (t) { return '<option value="' + esc(t.TournID) + '">' + esc(t.Nama) + ' (' + esc(fmtD(t.TarikhMula)) + ')</option>'; }).join('') + '</select></label>' +
-      '<label class="f">Papar di laman awam?<select id="up-a"><option value="Tidak">Tidak (ahli sahaja)</option><option value="Ya">Ya</option></select></label>' +
+      '<label class="f">Papar di laman awam?<select id="up-a"><option value="Tidak">Tidak (ahli sahaja)</option>' + (isSuper() ? '<option value="Ya">Ya</option>' : '') + '</select>' + (isSuper() ? '' : '<span class="muted small" style="text-transform:none;letter-spacing:0;font-weight:500">Hanya superadmin boleh terbitkan ke laman awam</span>') + '</label>' +
       '<label class="f">Kategori<select id="up-k">' + MEDIA_KAT.map(function (k) { return '<option>' + k + '</option>'; }).join('') + '</select></label>' +
       '<label class="f full">Kapsyen<input id="up-c" maxlength="200" placeholder="cth: Skuad utama selepas final"></label></div>' +
       '<label class="drop">' + ic('upload') + ' <span id="up-l">Pilih gambar (boleh pilih banyak sekali gus)</span><input type="file" id="up-f" accept="image/*" multiple hidden></label>' +
@@ -1268,7 +1399,7 @@
         var g = gal.filter(function (x) { return x.MediaID === ed.dataset.ged; })[0];
         return openForm({
           title: 'Edit gambar', data: { Tajuk: g.Tajuk, Awam: g.Awam, RujukanID: g.RujukanID },
-          fields: [{ k: 'Tajuk', l: 'Kapsyen', full: 1 }, { k: 'RujukanID', l: 'Pertandingan', t: 'select', o: [['', '— umum —']].concat(tours.map(function (x) { return [x.TournID, x.Nama]; })) }, { k: 'Awam', l: 'Papar di laman awam?', t: 'select', o: ['Tidak', 'Ya'] }],
+          fields: [{ k: 'Tajuk', l: 'Kapsyen', full: 1 }, { k: 'RujukanID', l: 'Pertandingan', t: 'select', o: [['', '— umum —']].concat(tours.map(function (x) { return [x.TournID, x.Nama]; })) }, { k: 'Awam', l: 'Papar di laman awam?', t: 'select', o: isSuper() ? ['Tidak', 'Ya'] : ['Tidak'] }],
           onSave: async function (v) { await A.call('UPDATE_MEDIA', { id: g.MediaID, tajuk: v.Tajuk, awam: v.Awam, rujukan: v.RujukanID }); toast('Disimpan'); await refresh(); }
         });
       }
@@ -1286,7 +1417,7 @@
     var list = a.media.filter(function (m) { return m.RujukanID === tid; });
     var m = modal('Gambar · ' + t.Nama, '<p class="small muted">Gambar bertanda <b>Awam</b> akan muncul di laman awam bersama pencapaian pertandingan ini (Laluan Arena & Pencapaian). Kategori <b>Pencapaian</b> dijadikan gambar utama.</p>' +
       '<div class="form-grid"><label class="f">Kategori<select id="tp-k">' + MEDIA_KAT.map(function (k) { return '<option>' + k + '</option>'; }).join('') + '</select></label>' +
-      '<label class="f">Papar di laman awam?<select id="tp-a"><option value="Ya">Ya</option><option value="Tidak">Tidak (ahli sahaja)</option></select></label>' +
+      '<label class="f">Papar di laman awam?<select id="tp-a">' + (isSuper() ? '<option value="Ya">Ya</option>' : '') + '<option value="Tidak">Tidak (ahli sahaja)</option></select></label>' +
       '<label class="f full">Kapsyen<input id="tp-c" maxlength="200" placeholder="cth: Poster rasmi / SS final 3-0 / Penyampaian hadiah"></label></div>' +
       '<label class="drop">' + ic('upload') + ' <span id="tp-l">Pilih gambar (boleh banyak)</span><input type="file" id="tp-f" accept="image/*" multiple hidden></label>' +
       '<div style="margin-top:14px">' + galleryGrid(list, true) + '</div>', { wide: true });
@@ -1313,7 +1444,7 @@
       if (ed) {
         var g = list.filter(function (x) { return x.MediaID === ed.dataset.ged; })[0];
         return openForm({ title: 'Edit gambar', data: { Tajuk: g.Tajuk, Awam: g.Awam, Kategori: g.Kategori || 'Aktiviti' },
-          fields: [{ k: 'Tajuk', l: 'Kapsyen', full: 1 }, { k: 'Kategori', l: 'Kategori', t: 'select', o: MEDIA_KAT }, { k: 'Awam', l: 'Papar di laman awam?', t: 'select', o: ['Ya', 'Tidak'] }],
+          fields: [{ k: 'Tajuk', l: 'Kapsyen', full: 1 }, { k: 'Kategori', l: 'Kategori', t: 'select', o: MEDIA_KAT }, { k: 'Awam', l: 'Papar di laman awam?', t: 'select', o: isSuper() ? ['Ya', 'Tidak'] : ['Tidak'] }],
           onSave: async function (v) { await A.call('UPDATE_MEDIA', { id: g.MediaID, tajuk: v.Tajuk, awam: v.Awam, kategori: v.Kategori }); m.close(); await refresh(); tourPics(tid); } });
       }
       var op = tg.closest('[data-open]');

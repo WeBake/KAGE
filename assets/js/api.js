@@ -1,6 +1,10 @@
 /** Lapisan panggilan API (Apps Script sebenar atau mod demo). */
 (function () {
   'use strict';
+  // Halang laman dibenam dalam iframe laman lain (clickjacking)
+  if (window.top !== window.self) {
+    try { window.top.location = window.location.href; } catch (e) { document.documentElement.style.display = 'none'; }
+  }
   var C = window.KAGE_CONFIG;
   var params = new URLSearchParams(location.search);
   var demo = !C.API_URL || params.has('demo');
@@ -54,7 +58,7 @@
   function setSession(d) { store('kage_token', d.token); store('kage_role', d.role); store('kage_name', d.name); }
   function clear() { store('kage_token', null); store('kage_role', null); store('kage_name', null); }
   function session() { return { token: read('kage_token'), role: read('kage_role'), name: read('kage_name') }; }
-  function resetDemo() { if (window.KAGE_DEMO) window.KAGE_DEMO.reset(); else { try { localStorage.removeItem('kage_demo_db_v5'); } catch (e) { /* abaikan */ } } clear(); }
+  function resetDemo() { if (window.KAGE_DEMO) window.KAGE_DEMO.reset(); else { try { localStorage.removeItem('kage_demo_db_v6'); } catch (e) { /* abaikan */ } } clear(); }
 
   window.KAGE_API = { call: call, demo: demo, setSession: setSession, clear: clear, session: session, resetDemo: resetDemo };
 })();

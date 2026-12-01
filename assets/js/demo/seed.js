@@ -114,7 +114,7 @@
 
     var IMG = G.KAGE_DEMO_IMG;
     if (IMG) {
-      var sa = { u: 'SUPERADMIN' };
+      var sa = { u: 'SUPERADMIN', role: 'superadmin' };
       [['g0', 'T-GEMPAK1', 'Juara GEMPAK S1, menang akhir 3-0', 'Pencapaian'], ['g1', 'T-MEL24', 'Skuad MEL KL 2024', 'Pencapaian'], ['g2', 'T-SFC', 'Selangor Future Cup', 'Pencapaian'], ['g3', '', 'Bootcamp KAGE x KEMMAH', 'Aktiviti'], ['g1', 'T-MEL24', 'Keputusan akhir MEL KL', 'Keputusan'], ['g2', 'T-OEC', 'Podium OEC Cup S1', 'Pencapaian']]
         .forEach(function (g) { G.uploadMedia_({ jenis: 'Pertandingan', rujukan: g[1], tajuk: g[2], awam: 'Ya', kategori: g[3], full: IMG[g[0]], thumb: IMG[g[0]] }, sa); });
       G.uploadMedia_({ jenis: 'Pemain', rujukan: 'KG0001', full: IMG.p0, thumb: IMG.p0 }, sa);

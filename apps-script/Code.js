@@ -109,6 +109,8 @@ var ACTIONS = {
   // Superadmin sahaja (data peribadi)
   STUDENTS_FULL: { roles: SUP, fn: studentsFull_ },
   SAVE_STUDENT: { roles: SUP, fn: saveStudent_, write: true },
+  IMPORT_STUDENTS: { roles: SUP, fn: importStudents_, write: true },
+  SS_VIEW: { roles: ADM, fn: viewSS_ },
   DELETE_STUDENT: { roles: SUP, fn: deleteStudent_, write: true },
   RESET_PASSWORD: { roles: SUP, fn: resetPassword_, write: true },
   EXPORT_TOURNAMENT: { roles: SUP, fn: exportTournament_ },
@@ -123,7 +125,7 @@ function apiHandle(body) {
   var def = ACTIONS[body.action];
   if (!def) throw new Error('Tindakan tidak sah');
   var session = null;
-  if (def.roles) session = requireAuth_(body.token, def.roles);
+  if (def.roles) session = requireAuth_(body.token, def.roles, body.action);
   var lock = null;
   if (def.write) { lock = LockService.getScriptLock(); lock.waitLock(20000); }
   try {
@@ -201,7 +203,7 @@ function importPortfolioHistory() {
       ['Penggal I', 'Pelajar 6A ke atas', '10', '', ''], ['Penggal I', 'Digugurkan dari pertandingan (akademik)', '2', '', ''],
       ['Penggal I', 'Prestasi terbaik #1 (T4)', '4', '117', 'Kedudukan dalam tingkatan'],
       ['Penggal I', 'Prestasi terbaik #2 (T4)', '8', '117', 'Kedudukan dalam tingkatan'],
-      ['Penggal I', 'Prestasi terbaik #3 (T3)', '14', '134', 'Kedudukan dalam tingkatan']
+      ['Penggal I', 'Prestasi terbaik #3 (T3)', '14', '134', 'Kedudukan dalam tingkatan. Isi nama dalam portal (data sulit, jangan letak dalam kod)']
     ].forEach(function (r, i) {
       upsert_('Akademik', { AKID: newId_('A'), Penggal: r[0], Tajuk: r[1], Nilai: r[2], Jumlah: r[3], Catatan: r[4], Susunan: String(i + 1) });
       ak++;
@@ -322,8 +324,10 @@ function tempPassword_() {
   return out;
 }
 
+var WEAK_PASSWORDS = ['kage1234', 'password1', 'abcd1234', 'qwerty123', 'kage12345', 'alagom123', 'abc12345', '12345678a', 'mlbb1234', 'pubg1234'];
 function checkPasswordStrength_(p) {
   if (p.length < 8) throw new Error('Kata laluan minimum 8 aksara');
+  if (WEAK_PASSWORDS.indexOf(p.toLowerCase()) >= 0) throw new Error('Kata laluan terlalu mudah diteka');
   if (!/[A-Za-z]/.test(p) || !/[0-9]/.test(p)) throw new Error('Kata laluan mesti ada huruf dan nombor');
 }
 
@@ -339,28 +343,56 @@ function login_(b) {
   var u = String(b.username || '').trim().toUpperCase();
   var p = String(b.password || '');
   if (!u || !p) throw new Error('Isi ID dan kata laluan');
+  var cache = CacheService.getScriptCache();
+  if (Number(cache.get('loginfail_all') || 0) >= 300) throw new Error('Terlalu banyak cubaan log masuk gagal dalam sistem. Cuba lagi dalam 10 minit.');
   rateLimit_(u);
   var user = rows_('Users').filter(function (r) { return r.Username.toUpperCase() === u; })[0];
   if (!user || user.Aktif !== 'Ya' || hash_(p, user.Salt) !== user.Hash) {
+    cache.put('loginfail_all', String(Number(cache.get('loginfail_all') || 0) + 1), 600);
     throw new Error('ID atau kata laluan salah');
   }
   CacheService.getScriptCache().remove('login_' + u);
   upsert_('Users', { Username: user.Username, LastLogin: now_() });
   var token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, '');
-  var sess = { u: user.Username, role: user.Role, sid: user.StudentID, name: user.NamaPaparan };
+  var sess = { u: user.Username, role: user.Role, sid: user.StudentID, name: user.NamaPaparan, mc: user.MustChange === 'Ya' };
   CacheService.getScriptCache().put('sess_' + token, JSON.stringify(sess), SESSION_TTL);
+  trackSession_(user.Username, token);
   audit_(user.Username, 'LOGIN', user.Role);
   return { token: token, role: user.Role, name: user.NamaPaparan, mustChange: user.MustChange === 'Ya' };
 }
 
-function requireAuth_(token, roles) {
-  if (!token) throw new Error('Unauthorized: sila log masuk');
+function requireAuth_(token, roles, action) {
+  if (!token || !/^[A-Za-z0-9-]{40,80}$/.test(String(token))) throw new Error('Unauthorized: sila log masuk');
   var raw = CacheService.getScriptCache().get('sess_' + token);
   if (!raw) throw new Error('Unauthorized: sesi tamat, sila log masuk semula');
   var s = JSON.parse(raw);
+  // Kata laluan sementara: wajib tukar dahulu sebelum guna fungsi lain (dikuatkuasa di server)
+  if (s.mc && action !== 'CHANGE_PASSWORD' && action !== 'LOGOUT') throw new Error('Forbidden: sila tukar kata laluan sementara dahulu');
   if (roles && roles.indexOf(s.role) < 0) throw new Error('Forbidden: anda tiada akses');
   s.token = token;
   return s;
+}
+
+/** Indeks token setiap pengguna supaya sesi boleh dibatalkan (nyahaktif, reset, tukar peranan, padam). */
+function trackSession_(username, token) {
+  var c = CacheService.getScriptCache(), k = 'utok_' + username;
+  var list = [];
+  try { list = JSON.parse(c.get(k) || '[]'); } catch (e) { list = []; }
+  list.push(token);
+  c.put(k, JSON.stringify(list.slice(-10)), SESSION_TTL);
+}
+
+function revokeSessions_(username, exceptToken) {
+  var c = CacheService.getScriptCache(), k = 'utok_' + username;
+  var list = [];
+  try { list = JSON.parse(c.get(k) || '[]'); } catch (e) { list = []; }
+  var keep = [];
+  list.forEach(function (t) { if (t === exceptToken) keep.push(t); else c.remove('sess_' + t); });
+  c.put(k, JSON.stringify(keep), SESSION_TTL);
+}
+
+function revokeStudentSessions_(studentId) {
+  rows_('Users').forEach(function (u) { if (u.StudentID === studentId) revokeSessions_(u.Username); });
 }
 
 function logout_(b, s) {
@@ -374,7 +406,12 @@ function changePassword_(b, s) {
   var np = String(b.newPassword || '');
   checkPasswordStrength_(np);
   var salt = Utilities.getUuid();
+  if (hash_(np, user.Salt) === user.Hash) throw new Error('Kata laluan baharu mesti berbeza');
+  if (np.toUpperCase().indexOf(s.u.toUpperCase()) >= 0) throw new Error('Kata laluan tidak boleh mengandungi ID anda');
   upsert_('Users', { Username: s.u, Salt: salt, Hash: hash_(np, salt), MustChange: 'Tidak' });
+  revokeSessions_(s.u, s.token); // log keluar peranti lain
+  var sess = { u: s.u, role: s.role, sid: s.sid, name: s.name, mc: false };
+  CacheService.getScriptCache().put('sess_' + s.token, JSON.stringify(sess), SESSION_TTL);
   audit_(s.u, 'CHANGE_PASSWORD', '');
   return { done: true };
 }
@@ -401,6 +438,7 @@ function resetPassword_(b, s) {
   var temp = tempPassword_();
   var salt = Utilities.getUuid();
   upsert_('Users', { Username: user.Username, Salt: salt, Hash: hash_(temp, salt), MustChange: 'Ya' });
+  revokeSessions_(user.Username);
   audit_(s.u, 'RESET_PASSWORD', user.Username);
   return { username: user.Username, tempPassword: temp };
 }
@@ -641,7 +679,7 @@ function promoteStudents_(b, s) {
     if (!t) return;
     if (t >= 5) {
       upsert_('Pelajar', { StudentID: p.StudentID, Status: 'Alumni' });
-      rows_('Users').forEach(function (u) { if (u.StudentID === p.StudentID) upsert_('Users', { Username: u.Username, Aktif: 'Tidak' }); });
+      rows_('Users').forEach(function (u) { if (u.StudentID === p.StudentID) { upsert_('Users', { Username: u.Username, Aktif: 'Tidak' }); revokeSessions_(u.Username); } });
       alumni++;
     } else {
       var kelas = /^\s*\d/.test(p.Kelas) ? String(p.Kelas).replace(/^\s*\d/, String(t + 1)) : p.Kelas;
@@ -998,10 +1036,9 @@ function studentsFull_(b, s) {
   return list;
 }
 
-function saveStudent_(b, s) {
-  var d = b.data || {};
+function normalizeStudent_(d) {
   var o = {};
-  SHEETS.Pelajar.forEach(function (k) { if (d[k] !== undefined) o[k] = String(d[k]).trim(); });
+  SHEETS.Pelajar.forEach(function (k) { if (d[k] !== undefined && d[k] !== null) o[k] = String(d[k]).trim(); });
   req_(o.NamaPenuh, 'Nama penuh');
   oneOf_(o.Divisyen, DIVS, 'Divisyen');
   o.NamaPenuh = o.NamaPenuh.toUpperCase();
@@ -1014,7 +1051,14 @@ function saveStudent_(b, s) {
   if (o.Tingkatan !== undefined && o.Tingkatan !== '') oneOf_(String(o.Tingkatan), ['1', '2', '3', '4', '5'], 'Tingkatan');
   o.ConsentIbuBapa = o.ConsentIbuBapa === 'Ya' ? 'Ya' : 'Tidak';
   if (o.ConsentIbuBapa === 'Ya' && !o.TarikhConsent) o.TarikhConsent = today_();
+  if (o.TarikhConsent && !/^\d{4}-\d{2}-\d{2}$/.test(o.TarikhConsent)) throw new Error('Tarikh kebenaran mesti YYYY-MM-DD');
+  ['NamaPenuh', 'IGN', 'GameID', 'Kelas', 'Role', 'RankTertinggi', 'Email'].forEach(function (k) { if (o[k]) o[k] = o[k].slice(0, 120); });
+  if (o.Catatan) o.Catatan = o.Catatan.slice(0, 500);
+  return o;
+}
 
+function saveStudent_(b, s) {
+  var o = normalizeStudent_(b.data || {});
   var all = rows_('Pelajar');
   if (o.IC && all.some(function (p) { return p.IC === o.IC && p.StudentID !== o.StudentID; })) throw new Error('No. IC sudah didaftarkan');
   var created = null;
@@ -1031,6 +1075,7 @@ function saveStudent_(b, s) {
     var users = rows_('Users').filter(function (u) { return u.StudentID === o.StudentID; });
     users.forEach(function (u) {
       upsert_('Users', { Username: u.Username, Aktif: o.Status === 'Alumni' ? 'Tidak' : 'Ya', NamaPaparan: o.IGN || u.NamaPaparan });
+      if (o.Status === 'Alumni') revokeSessions_(u.Username);
     });
   }
   audit_(s.u, created ? 'CREATE_STUDENT' : 'UPDATE_STUDENT', o.StudentID);
@@ -1044,7 +1089,10 @@ function deleteStudent_(b, s) {
   rows_('Hantaran').forEach(function (h) {
     if (h.StudentID === id && h.FileID) { try { DriveApp.getFileById(h.FileID).setTrashed(true); } catch (e) { /* abaikan */ } }
   });
+  revokeStudentSessions_(id);
   deleteWhere_('Hantaran', function (h) { return h.StudentID === id; });
+  deleteWhere_('Peperiksaan', function (e) { return e.StudentID === id; });
+  rows_('Permohonan').forEach(function (a) { if (a.StudentID === id) deleteApplication_({ id: a.AppID }, s); });
   rows_('Media').forEach(function (m) { if (m.Jenis === 'Pemain' && m.RujukanID === id) removeMedia_(m); });
   deleteWhere_('Sekatan', function (x) { return x.StudentID === id; });
   deleteWhere_('Users', function (u) { return u.StudentID === id; });
@@ -1101,6 +1149,7 @@ function saveUser_(b, s) {
   }).length;
   if (supersLeft === 0) throw new Error('Mesti ada sekurang-kurangnya seorang superadmin aktif');
   upsert_('Users', o);
+  if ((o.Aktif && o.Aktif !== existing.Aktif) || (o.Role && o.Role !== existing.Role)) revokeSessions_(o.Username);
   audit_(s.u, 'UPDATE_USER', o.Username);
   return { done: true };
 }
@@ -1168,7 +1217,7 @@ function uploadMedia_(b, s) {
   }
   upsert_('Media', {
     MediaID: id, Jenis: jenis, RujukanID: ref, Tajuk: String(b.tajuk || '').slice(0, 200), FileID: file.getId(),
-    Awam: jenis === 'Pertandingan' && b.awam === 'Ya' ? 'Ya' : 'Tidak', DimuatNaikOleh: s.u, Tarikh: now_(),
+    Awam: jenis === 'Pertandingan' && b.awam === 'Ya' && s.role === 'superadmin' ? 'Ya' : 'Tidak', DimuatNaikOleh: s.u, Tarikh: now_(),
     Kategori: jenis === 'Pertandingan' ? oneOf_(b.kategori || 'Aktiviti', MEDIA_KATEGORI, 'Kategori') : ''
   });
   upsert_('MediaThumb', { MediaID: id, Data: b.thumb });
@@ -1181,7 +1230,10 @@ function updateMedia_(b, s) {
   if (!m) throw new Error('Gambar tidak dijumpai');
   var o = { MediaID: m.MediaID };
   if (b.tajuk !== undefined) o.Tajuk = String(b.tajuk).slice(0, 200);
-  if (b.awam !== undefined) o.Awam = m.Jenis === 'Pertandingan' && b.awam === 'Ya' ? 'Ya' : 'Tidak';
+  if (b.awam !== undefined) {
+    if (b.awam === 'Ya' && s.role !== 'superadmin') throw new Error('Hanya superadmin boleh terbitkan gambar ke laman awam');
+    o.Awam = m.Jenis === 'Pertandingan' && b.awam === 'Ya' ? 'Ya' : 'Tidak';
+  }
   if (b.rujukan !== undefined && m.Jenis === 'Pertandingan') o.RujukanID = String(b.rujukan);
   if (b.kategori !== undefined && m.Jenis === 'Pertandingan') o.Kategori = oneOf_(b.kategori, MEDIA_KATEGORI, 'Kategori');
   upsert_('Media', o);
@@ -1238,6 +1290,8 @@ function submitApplication_(b) {
   var c = CacheService.getScriptCache();
   var n = Number(c.get('app_count') || 0);
   if (n >= 40) throw new Error('Terlalu banyak permohonan buat masa ini. Cuba lagi dalam sejam.');
+  var pending = rows_('Permohonan').filter(function (a) { return a.Status === 'Baru'; }).length;
+  if (pending >= 300) throw new Error('Pengambilan sedang penuh. Hubungi guru penasihat.');
   if (b.consent !== true && b.consent !== 'Ya') throw new Error('Sila tanda persetujuan notis privasi');
   var d = {
     NamaPenuh: req_(b.NamaPenuh, 'Nama penuh').toUpperCase().slice(0, 120),
@@ -1263,7 +1317,7 @@ function submitApplication_(b) {
   if (dup) throw new Error('Permohonan dengan IGN ini sudah diterima. Tunggu makluman guru penasihat.');
   var id = newId_('AP');
   if (b.ss) {
-    var img = parseImg_(b.ss, 4 * 1024 * 1024, 'Screenshot');
+    var img = parseImg_(b.ss, 2 * 1024 * 1024, 'Screenshot');
     var f = appFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(img.b64), img.mime, id + '_profil.' + img.ext));
     d.FileSS = f.getId();
   }
@@ -1327,4 +1381,70 @@ function applicationSS_(b) {
   if (!a || !a.FileSS) throw new Error('Tiada screenshot');
   var blob = DriveApp.getFileById(a.FileSS).getBlob();
   return { data: 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()) };
+}
+
+/** Admin lihat SS latihan melalui portal (fail Drive kekal persendirian, tak perlu dikongsi). */
+function viewSS_(b) {
+  var h = rows_('Hantaran').filter(function (r) { return r.HID === String(b.hid || ''); })[0];
+  if (!h || !h.FileID) throw new Error('Fail tidak dijumpai');
+  var blob = DriveApp.getFileById(h.FileID).getBlob();
+  return { data: 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()) };
+}
+
+/* ============================== IMPORT PUKAL PELAJAR ==============================
+ * dryRun = true: semak sahaja, tiada apa ditulis.
+ * Ditulis sekali gus (batch) supaya laju; setiap baris divalidasi sama seperti borang. */
+function importStudents_(b, s) {
+  var input = [].concat(b.rows || []);
+  if (!input.length) throw new Error('Tiada data');
+  if (input.length > 150) throw new Error('Maksimum 150 pelajar setiap import. Pecahkan fail.');
+  var existing = rows_('Pelajar');
+  var icSeen = {}, ignSeen = {}, max = 0;
+  existing.forEach(function (p) {
+    if (p.IC) icSeen[p.IC] = p.StudentID;
+    if (p.IGN) ignSeen[p.Divisyen + '|' + p.IGN.toLowerCase()] = p.StudentID;
+    var n = Number(String(p.StudentID).replace(/\D/g, '')); if (n > max) max = n;
+  });
+  var results = [], good = [];
+  input.forEach(function (raw, i) {
+    var r = { row: i + 1, NamaPenuh: String(raw.NamaPenuh || ''), IGN: String(raw.IGN || '') };
+    try {
+      var d = {};
+      Object.keys(raw || {}).forEach(function (k) { d[k] = raw[k]; });
+      delete d.StudentID; delete d.Status; delete d.TarikhDaftar;
+      d.Divisyen = String(d.Divisyen || '').toUpperCase().replace(/\s+/g, '').replace('E-FOOTBALL', 'EFOOTBALL');
+      if (d.ConsentIbuBapa) d.ConsentIbuBapa = /^(ya|y|yes|1|true)$/i.test(String(d.ConsentIbuBapa)) ? 'Ya' : 'Tidak';
+      var o = normalizeStudent_(d);
+      if (o.IC && icSeen[o.IC]) throw new Error('IC sudah wujud (' + icSeen[o.IC] + ')');
+      var ik = o.Divisyen + '|' + String(o.IGN || '').toLowerCase();
+      if (o.IGN && ignSeen[ik]) throw new Error('IGN sudah wujud dalam divisyen ini (' + ignSeen[ik] + ')');
+      if (o.IC) icSeen[o.IC] = 'baris ' + r.row;
+      if (o.IGN) ignSeen[ik] = 'baris ' + r.row;
+      r.ok = true; r.Divisyen = o.Divisyen;
+      good.push({ r: r, o: o });
+    } catch (e) { r.ok = false; r.error = e.message; }
+    results.push(r);
+  });
+  if (b.dryRun) return { dryRun: true, results: results, ok: good.length, gagal: results.length - good.length };
+
+  var ps = sh_('Pelajar'), us = sh_('Users');
+  var pHead = ps.getRange(1, 1, 1, ps.getLastColumn()).getValues()[0].map(String);
+  var uHead = us.getRange(1, 1, 1, us.getLastColumn()).getValues()[0].map(String);
+  var pRows = [], uRows = [];
+  good.forEach(function (g) {
+    var o = g.o;
+    o.StudentID = 'KG' + ('000' + (++max)).slice(-4);
+    o.TarikhDaftar = today_(); o.Status = 'Aktif';
+    var temp = tempPassword_(), salt = Utilities.getUuid();
+    var u = { Username: o.StudentID, Role: 'pelajar', StudentID: o.StudentID, NamaPaparan: o.IGN || o.NamaPenuh.split(' ')[0], Salt: salt, Hash: hash_(temp, salt), MustChange: 'Ya', Aktif: 'Ya', LastLogin: '' };
+    pRows.push(pHead.map(function (h) { return clean_(o[h] === undefined ? '' : o[h]); }));
+    uRows.push(uHead.map(function (h) { return clean_(u[h] === undefined ? '' : u[h]); }));
+    g.r.StudentID = o.StudentID; g.r.tempPassword = temp;
+  });
+  if (pRows.length) {
+    ps.getRange(ps.getLastRow() + 1, 1, pRows.length, pHead.length).setValues(pRows);
+    us.getRange(us.getLastRow() + 1, 1, uRows.length, uHead.length).setValues(uRows);
+  }
+  audit_(s.u, 'IMPORT_STUDENTS', pRows.length + ' berjaya, ' + (results.length - pRows.length) + ' gagal');
+  return { dryRun: false, results: results, ok: pRows.length, gagal: results.length - pRows.length };
 }
