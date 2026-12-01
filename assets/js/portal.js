@@ -198,6 +198,16 @@
     return navigator.clipboard.writeText(txt);
   }
 
+  /* ---------- Label statistik scrim ikut game ---------- */
+  var SCRIM_LABEL = {
+    MLBB: { hero: 'Hero', k: 'K', d: 'D', a: 'A', kn: 'Kill', dn: 'Death', an: 'Assist' },
+    PUBG: { hero: 'Senjata', k: 'Kill', d: 'Mati', a: 'Assist', kn: 'Kill', dn: 'Mati', an: 'Assist' },
+    EFOOTBALL: { hero: 'Formasi', k: 'Gol', d: 'Bolos', a: 'Assist', kn: 'Gol', dn: 'Bolos', an: 'Assist' }
+  };
+  function sl(div) { return SCRIM_LABEL[div] || SCRIM_LABEL.MLBB; }
+  var HADIR_CHIP = { Hadir: 'green', Lewat: 'or', Cuti: 'cyan', 'Tidak Hadir': 'red' };
+  function hadirChip(st) { return st ? '<span class="chip ' + (HADIR_CHIP[st] || '') + '">' + esc(st) + '</span>' : '<span class="chip">Belum</span>'; }
+
   /* ---------- Logo game ---------- */
   function okDiv(d) { return CFG.GAMES[d] ? d : ''; }
   function gwm(div, pos) { return okDiv(div) ? '<span class="gwm gl-' + div + ' ' + (pos || 'wm-card') + '" aria-hidden="true"></span>' : ''; }
@@ -369,9 +379,24 @@
     if (rs) rs.onclick = function () { A.resetDemo(); location.reload(); };
   }
 
+  async function doCheckIn(sesiId, kod, btn) {
+    try {
+      var r = await busy(btn, function () { return A.call('CHECK_IN', { sesiId: sesiId, kod: kod }); });
+      toast(r.sudah ? 'Anda sudah direkod ' + r.status.toLowerCase() + ' untuk ' + r.Tajuk : 'Kehadiran direkod: ' + r.status + ' (+' + r.XP + ' XP). ' + r.Tajuk);
+      ST.tab = 'latihan'; loadStudent(true);
+    } catch (e) { /* toast sudah dipapar */ }
+  }
+  function pendingCheckIn() {
+    var raw = null;
+    try { raw = sessionStorage.getItem('kage_hadir'); sessionStorage.removeItem('kage_hadir'); } catch (e) { /* abaikan */ }
+    if (!raw || ST.role !== 'pelajar') return;
+    var m = /^([A-Z0-9-]{4,20})\.([A-Z0-9]{6})$/i.exec(raw);
+    if (m) doCheckIn(m[1], m[2], null);
+  }
+
   function enter() {
     ST.tab = null;
-    if (ST.role === 'pelajar') loadStudent(); else loadAdmin();
+    if (ST.role === 'pelajar') loadStudent().then(pendingCheckIn); else loadAdmin();
   }
 
   /* ============================== PELAJAR ============================== */
@@ -382,7 +407,9 @@
     { id: 'debut', n: 'Debut Arena', d: 'Sertai pertandingan pertama', i: 'sword' },
     { id: 'veteran', n: 'Veteran', d: '5 pertandingan disertai', i: 'shield' },
     { id: 'podium', n: 'Podium', d: 'Tempat 1 hingga 3', i: 'star' },
-    { id: 'champ', n: 'Juara', d: 'Menjuarai pertandingan', i: 'trophy' }
+    { id: 'champ', n: 'Juara', d: 'Menjuarai pertandingan', i: 'trophy' },
+    { id: 'hadir', n: 'Sentiasa Ada', d: '10 sesi latihan dihadiri', i: 'cal' },
+    { id: 'mvp', n: 'MVP Scrim', d: '3 kali MVP dalam scrim', i: 'star' }
   ];
 
   async function loadStudent(keepTab) {
@@ -397,7 +424,8 @@
     var d = ST.d;
     var pendingL = d.latihan.filter(function (l) { return !l.myStatus || l.myStatus === 'Ditolak'; }).filter(function (l) { return !l.lewat; }).length;
     var openT = d.tournaments.filter(function (t) { return t.bolehDaftar && !t.myStatus; }).length;
-    var tabs = [['utama', 'Utama', 'home'], ['latihan', 'Latihan', 'target', pendingL], ['pertandingan', 'Pertandingan', 'trophy', openT], ['pasukan', 'Pasukan', 'users'], ['ranking', 'Ranking', 'chart'], ['galeri', 'Galeri', 'image'], ['kage', 'KAGE', 'flag']];
+    var hadirKini = d.kehadiran.sesi.filter(function (x) { return x.terbuka && !x.Status; }).length;
+    var tabs = [['utama', 'Utama', 'home'], ['latihan', 'Latihan', 'target', pendingL + hadirKini], ['pertandingan', 'Pertandingan', 'trophy', openT], ['pasukan', 'Pasukan', 'users'], ['scrim', 'Scrim', 'sword'], ['ranking', 'Ranking', 'chart'], ['galeri', 'Galeri', 'image'], ['kage', 'KAGE', 'flag']];
     root.innerHTML = '<div class="wrap"><nav class="tabs">' + tabs.map(function (t) {
       return '<button data-tab="' + t[0] + '" class="' + (ST.tab === t[0] ? 'on' : '') + '">' + ic(t[2]) + esc(t[1]) + (t[3] ? '<span class="cnt">' + t[3] + '</span>' : '') + '</button>';
     }).join('') + '</nav><main class="app" id="view"></main></div>';
@@ -407,7 +435,7 @@
     };
     var onTab = root.querySelector('.tabs .on'); if (onTab && onTab.scrollIntoView) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     var view = document.getElementById('view');
-    view.innerHTML = ({ utama: sUtama, latihan: sLatihan, pertandingan: sPertandingan, pasukan: sPasukan, ranking: sRanking, galeri: sGaleri, kage: sKage }[ST.tab])();
+    view.innerHTML = ({ utama: sUtama, latihan: sLatihan, pertandingan: sPertandingan, pasukan: sPasukan, scrim: sScrim, ranking: sRanking, galeri: sGaleri, kage: sKage }[ST.tab])();
     bindStudent(view);
     hydrate(view);
   }
@@ -459,7 +487,7 @@
       '<div class="grid g4" style="margin-top:16px">' +
       tile('chart', '#' + (s.rank || '-'), 'Ranking keseluruhan', 'daripada ' + s.total + ' ahli · #' + (s.divRank || '-') + ' dalam ' + gameName(me.Divisyen)) +
       tile('flame', s.streak, 'Streak minggu', s.streak ? 'Jangan putus minggu ni' : 'Hantar latihan untuk mula streak') +
-      tile('target', s.ssLulus, 'Latihan lulus', 'Setiap SS lulus = XP') +
+      tile('cal', d.kehadiran.peratus === null ? '-' : d.kehadiran.peratus + '%', 'Kehadiran latihan', d.kehadiran.hadir + '/' + d.kehadiran.jumlah + ' sesi · ' + s.ssLulus + ' SS lulus') +
       tile('trophy', s.tourSelesai, 'Pertandingan', s.podium + ' kali podium') +
       '</div>' +
 
@@ -511,10 +539,26 @@
       '</div>';
   }
 
+  function sKehadiran() {
+    var k = ST.d.kehadiran;
+    var open = k.sesi.filter(function (x) { return x.terbuka && !x.Status; });
+    return '<div class="sec-title" style="margin-top:0"><h2>Kehadiran latihan <small>' + (k.peratus === null ? 'Belum ada rekod' : k.peratus + '% · ' + k.hadir + '/' + k.jumlah + ' sesi') + '</small></h2></div>' +
+      '<div class="grid g2">' +
+      '<div class="card' + (open.length ? ' glow' : '') + '"><h3>Daftar hadir</h3>' +
+      (open.length ? '<p class="small" style="margin-top:0">Sesi dibuka sekarang: <b>' + esc(open[0].Tajuk) + '</b>. Imbas QR di skrin guna kamera telefon, atau taip kod 6 huruf di bawah.</p>' : '<p class="small muted" style="margin-top:0">Tiada sesi dibuka sekarang. Bila latihan bermula, imbas QR di skrin jurulatih.</p>') +
+      '<div class="row" style="flex-wrap:nowrap"><input class="inp" data-kod maxlength="6" placeholder="KOD" autocapitalize="characters" style="margin:0;font-family:var(--font-d);font-size:26px;letter-spacing:.2em;text-transform:uppercase;text-align:center"' + (open.length ? '' : ' disabled') + '>' +
+      '<button class="btn" data-checkin="' + esc(open[0] ? open[0].SesiID : '') + '"' + (open.length ? '' : ' disabled') + '>' + ic('check') + ' Hadir</button></div>' +
+      '<p class="small muted" style="margin:8px 0 0">Kod bertukar setiap minit. Hadir = XP penuh, lewat = separuh.</p></div>' +
+      '<div class="card"><h3>Rekod terkini</h3>' + (k.sesi.length ? k.sesi.map(function (x) {
+        return '<div class="member"><div><b>' + esc(x.Tajuk) + '</b><div class="small muted">' + esc(fmtD(x.Tarikh)) + (x.Mula ? ' · ' + esc(x.Mula) + (x.Tamat ? '–' + esc(x.Tamat) : '') : '') + ' · ' + esc(x.XP) + ' XP</div></div>' +
+          (x.terbuka && !x.Status ? '<span class="chip or">Dibuka</span>' : hadirChip(x.Status || (x.terbuka ? '' : 'Tidak Hadir'))) + '</div>';
+      }).join('') : '<div class="empty">Belum ada sesi.</div>') + '</div></div>';
+  }
+
   function sLatihan() {
     var d = ST.d;
-    if (!d.latihan.length) return '<div class="empty">Belum ada latihan diberi. Nanti pengurus akan set latihan mingguan di sini.</div>';
-    return '<div class="sec-title" style="margin-top:0"><h2>Latihan mingguan <small>Hantar SS keputusan game. Lulus semakan = XP.</small></h2></div>' +
+    if (!d.latihan.length) return sKehadiran() + '<div class="empty" style="margin-top:16px">Belum ada latihan diberi. Nanti pengurus akan set latihan mingguan di sini.</div>';
+    return sKehadiran() + '<div class="sec-title"><h2>Latihan mingguan <small>Hantar SS keputusan game. Lulus semakan = XP.</small></h2></div>' +
       '<div class="grid g2">' + d.latihan.map(function (l) {
         var st = l.myStatus;
         var chip = st === 'Lulus' ? '<span class="chip green">' + ic('check') + ' Lulus +' + esc(l.XP) + ' XP</span>' :
@@ -562,6 +606,28 @@
           return '<div class="member' + (a.me ? ' me' : '') + '"><div class="row" style="flex-wrap:nowrap">' + avatar(a.Divisyen, a.IGN, a.foto, 40) + '<div><b>' + esc(a.IGN) + '</b><div class="small muted">' + esc(a.RankTertinggi) + '</div></div></div><span class="chip">' + esc(a.Role || '—') + '</span></div>';
         }).join('') + '</div></div></div>';
     }).join('') + '</div>';
+  }
+
+  function sScrim() {
+    var d = ST.d, sc = d.scrim, L = sl(d.me.Divisyen), me = sc.saya;
+    return '<div class="sec-title" style="margin-top:0"><h2>Prestasi scrim saya</h2></div>' +
+      (me ? '<div class="grid g4">' +
+        tile('sword', me.main, 'Perlawanan', me.menang + ' menang') +
+        tile('chart', me.winRate + '%', 'Win rate', 'Scrim dalaman & luar') +
+        tile('target', me.kda, 'KDA', '(' + L.kn + ' + ' + L.an + ') ÷ ' + L.dn + ' · ' + me.K + '/' + me.D + '/' + me.A) +
+        tile('star', me.mvp, 'MVP', me.heroUtama.length ? L.hero + ' utama: ' + me.heroUtama.join(', ') : '') + '</div>'
+        : '<div class="empty">Anda belum direkod dalam mana-mana scrim. Sertai custom match & scrim untuk kumpul statistik (+2 XP main, +3 menang, +5 MVP).</div>') +
+      '<div class="grid g2" style="margin-top:16px">' +
+      '<div class="card"><h3>Scrim terkini ' + glogo(d.me.Divisyen, 'c lg') + '</h3>' + (sc.terkini.length ? sc.terkini.map(function (x) {
+        var y = x.saya;
+        return '<div class="member" style="align-items:flex-start"><div><b>' + esc(x.PasukanA) + ' <span style="color:var(--ort)">' + esc(x.SkorA) + '–' + esc(x.SkorB) + '</span> ' + esc(x.PasukanB) + '</b>' +
+          '<div class="small muted">' + esc(fmtD(x.Tarikh)) + ' · ' + esc(x.Jenis) + '</div>' +
+          (y ? '<div class="small">' + (y.Hero ? esc(y.Hero) + ' · ' : '') + esc(y.K || 0) + '/' + esc(y.D || 0) + '/' + esc(y.A || 0) + (y.MVP === 'Ya' ? ' · <b style="color:var(--ort)">MVP</b>' : '') + '</div>' : '') + '</div>' +
+          (y ? '<span class="chip ' + (y.menang ? 'green' : 'red') + '">' + (y.menang ? 'Menang' : 'Kalah') + '</span>' : '') + '</div>';
+      }).join('') : '<div class="empty">Belum ada scrim direkod.</div>') + '</div>' +
+      '<div class="card"><h3>Papan KDA divisyen</h3><p class="small muted" style="margin-top:-6px">Minimum 3 perlawanan.</p>' + (sc.papan.length ? '<table class="lb"><tbody>' + sc.papan.map(function (r, i) {
+        return '<tr class="' + (r.me ? 'me' : '') + '"><td class="pos">' + (i + 1) + '</td><td><b>' + esc(r.IGN) + '</b><div class="small muted">' + esc(r.main) + ' main · ' + esc(r.winRate) + '% menang · ' + esc(r.mvp) + ' MVP</div></td><td class="xp">' + esc(r.kda) + '</td></tr>';
+      }).join('') + '</tbody></table>' : '<div class="empty">Belum cukup data.</div>') + '</div></div>';
   }
 
   function sRanking() {
@@ -623,6 +689,8 @@
       var t = e.target;
       var op = t.closest('[data-open]');
       if (op) { var im = op.querySelector('img'); lightbox(op.dataset.open, im ? im.alt : '', im && im.src.indexOf('data:') === 0 ? im.src : ''); return; }
+      var chk = t.closest('[data-checkin]');
+      if (chk && chk.dataset.checkin) { doCheckIn(chk.dataset.checkin, view.querySelector('[data-kod]').value, chk); return; }
       var g = t.closest('[data-goto]');
       if (g) { ST.tab = g.dataset.goto; renderStudent(); return; }
       var sc = t.closest('[data-scope]');
@@ -686,8 +754,8 @@
     var pendMinat = a.penyertaan.filter(function (p) { return p.Status === 'Minat'; }).length;
     var tabs = [['ringkasan', 'Ringkasan', 'home']];
     if (isSuper()) tabs.push(['pelajar', 'Pelajar', 'users'], ['permohonan', 'Permohonan', 'plus', a.permohonanBaru]);
-    tabs.push(['pertandingan', 'Pertandingan', 'trophy', pendMinat], ['latihan', 'Latihan', 'target', pendSS], ['pasukan', 'Pasukan', 'users'], ['sekatan', 'Sekatan', 'lock'], ['organisasi', 'Organisasi', 'flag'], ['galeri', 'Galeri', 'image']);
-    if (isSuper()) tabs.push(['akademik', 'Akademik', 'chart'], ['pengguna', 'Pengguna', 'key'], ['audit', 'Audit', 'list']);
+    tabs.push(['pertandingan', 'Pertandingan', 'trophy', pendMinat], ['latihan', 'Latihan', 'target', pendSS], ['kehadiran', 'Kehadiran', 'cal'], ['scrim', 'Scrim', 'sword'], ['pasukan', 'Pasukan', 'users'], ['sekatan', 'Sekatan', 'lock'], ['organisasi', 'Organisasi', 'flag'], ['galeri', 'Galeri', 'image']);
+    if (isSuper()) tabs.push(['akademik', 'Akademik', 'chart'], ['pdpa', 'Data & PDPA', 'shield'], ['pengguna', 'Pengguna', 'key'], ['audit', 'Audit', 'list']);
     root.innerHTML = '<div class="wrap"><nav class="tabs">' + tabs.map(function (t) {
       return '<button data-tab="' + t[0] + '" class="' + (ST.tab === t[0] ? 'on' : '') + '">' + ic(t[2]) + esc(t[1]) + (t[3] ? '<span class="cnt">' + t[3] + '</span>' : '') + '</button>';
     }).join('') + '</nav><main class="app" id="view"></main></div>';
@@ -697,7 +765,7 @@
     };
     var onTab = root.querySelector('.tabs .on'); if (onTab && onTab.scrollIntoView) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     var view = document.getElementById('view');
-    var fn = { ringkasan: aRingkasan, pelajar: aPelajar, pertandingan: aPertandingan, latihan: aLatihan, pasukan: aEntity, sekatan: aEntity, organisasi: aEntity, akademik: aAkademik, permohonan: aPermohonan, galeri: aGaleri, pengguna: aPengguna, audit: aAudit }[ST.tab];
+    var fn = { ringkasan: aRingkasan, pelajar: aPelajar, pertandingan: aPertandingan, latihan: aLatihan, pasukan: aEntity, sekatan: aEntity, organisasi: aEntity, akademik: aAkademik, permohonan: aPermohonan, kehadiran: aKehadiran, scrim: aScrim, pdpa: aPdpa, galeri: aGaleri, pengguna: aPengguna, audit: aAudit }[ST.tab];
     Promise.resolve(fn(view)).then(function () { hydrate(view); });
   }
 
@@ -1528,6 +1596,214 @@
     };
   }
 
+  /* ---------- Kehadiran (admin) ---------- */
+  async function aKehadiran(view) {
+    view.innerHTML = spinner();
+    var list;
+    try { list = await A.call('SESSIONS'); } catch (e) { view.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+    var today = new Date().toISOString().slice(0, 10);
+    view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Kehadiran latihan</h2><button class="btn sm" data-add>' + ic('plus') + ' Sesi baharu</button></div>' +
+      '<p class="small muted" style="margin-top:-4px">Buka sesi → klik <b>Papar QR</b> di projektor/skrin. Pelajar imbas dengan kamera telefon (perlu log masuk portal). Kod bertukar setiap minit supaya tak boleh dikongsi kepada yang tak hadir. Tandakan manual untuk yang tiada telefon atau bercuti.</p>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tarikh</th><th>Sesi</th><th>Div</th><th>Masa</th><th>Hadir</th><th>Status</th><th></th></tr></thead><tbody>' +
+      (list.length ? list.map(function (x) {
+        return '<tr><td>' + esc(fmtD(x.Tarikh)) + '</td><td><b>' + esc(x.Tajuk) + '</b><div class="small muted">' + esc(x.XP) + ' XP</div></td><td>' + esc(gameName(x.Divisyen)) + '</td><td>' + esc(x.Mula || '-') + (x.Tamat ? '–' + esc(x.Tamat) : '') + '</td>' +
+          '<td><b>' + esc(x.hadir) + '</b>/' + esc(x.jumlah) + '</td><td>' + statusChip(x.Status) + '</td>' +
+          '<td class="act">' + (x.Status === 'Dibuka' && x.Tarikh === today ? '<button class="btn xs" data-qr="' + esc(x.SesiID) + '">' + ic('eye') + ' Papar QR</button> ' : '') +
+          '<button class="btn dark xs" data-ros="' + esc(x.SesiID) + '">' + ic('list') + ' Senarai</button> <button class="btn dark xs" data-ed="' + esc(x.SesiID) + '">' + ic('edit') + '</button> <button class="btn dark xs" data-del="' + esc(x.SesiID) + '">' + ic('trash') + '</button></td></tr>';
+      }).join('') : '<tr><td colspan="7"><div class="empty">Belum ada sesi. Cipta sesi untuk latihan Sabtu ini.</div></td></tr>') + '</tbody></table></div>';
+    function form(data) {
+      openForm({
+        title: data.SesiID ? 'Edit sesi' : 'Sesi latihan baharu', data: data,
+        fields: [{ k: 'Tajuk', l: 'Tajuk', req: 1, full: 1 }, { k: 'Divisyen', l: 'Divisyen', t: 'select', o: divOpts(true) }, { k: 'Tarikh', l: 'Tarikh', t: 'date', req: 1 },
+          { k: 'Mula', l: 'Mula (lewat dikira selepas ini)', t: 'time' }, { k: 'Tamat', l: 'Tamat (QR tutup selepas ini)', t: 'time' },
+          { k: 'XP', l: 'XP hadir', t: 'number' }, { k: 'Status', l: 'Status', t: 'select', o: ['Dibuka', 'Ditutup'] }],
+        onSave: async function (v) { await A.call('SAVE_SESSION', { data: v }); toast('Disimpan'); aKehadiran(view); }
+      });
+    }
+    view.onclick = async function (e) {
+      var t = e.target;
+      if (t.closest('[data-add]')) return form({ Tajuk: 'Latihan mingguan', Divisyen: 'MLBB', Tarikh: today, Mula: '08:00', Tamat: '10:00', XP: '5', Status: 'Dibuka' });
+      var ed = t.closest('[data-ed]'); if (ed) return form(list.filter(function (x) { return x.SesiID === ed.dataset.ed; })[0]);
+      var dl = t.closest('[data-del]');
+      if (dl) { if (!(await confirmBox('Padam sesi ini berserta rekod kehadiran?', 'Padam'))) return; await A.call('DELETE_SESSION', { id: dl.dataset.del }); toast('Dipadam'); return aKehadiran(view); }
+      var qr = t.closest('[data-qr]'); if (qr) return showQR(list.filter(function (x) { return x.SesiID === qr.dataset.qr; })[0]);
+      var ro = t.closest('[data-ros]'); if (ro) return roster(ro.dataset.ros, view);
+    };
+  }
+
+  function showQR(x) {
+    var base = location.href.split('?')[0].split('#')[0];
+    var m = modal(x.Tajuk, '<div style="text-align:center"><div class="small muted">Imbas dengan kamera telefon, log masuk portal, kehadiran direkod automatik</div>' +
+      '<div data-qrbox style="max-width:min(68vh,460px);margin:14px auto;background:#fff;padding:10px;border-radius:12px"></div>' +
+      '<div style="font-family:var(--font-d);font-size:72px;line-height:1;letter-spacing:.18em;color:var(--navy)" data-code>······</div>' +
+      '<div class="small muted" data-left></div></div>', { wide: true });
+    var timer = null, alive = true;
+    async function tick() {
+      if (!alive || !document.body.contains(m.el)) { alive = false; return; }
+      try {
+        var r = await A.call('SESSION_CODE', { id: x.SesiID });
+        if (!r.terbuka) { m.body.querySelector('[data-left]').textContent = 'Sesi tidak dibuka: ' + r.sebab; return; }
+        var q = window.qrcode(0, 'M');
+        q.addData(base + '?hadir=' + encodeURIComponent(x.SesiID + '.' + r.kod));
+        q.make();
+        m.body.querySelector('[data-qrbox]').innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+        m.body.querySelector('[data-code]').textContent = r.kod;
+        var left = r.bakiSaat;
+        clearInterval(timer);
+        timer = setInterval(function () {
+          left--;
+          if (!document.body.contains(m.el)) { clearInterval(timer); alive = false; return; }
+          m.body.querySelector('[data-left]').textContent = 'Kod baharu dalam ' + Math.max(0, left) + ' saat';
+          if (left <= 0) { clearInterval(timer); tick(); }
+        }, 1000);
+      } catch (e) { m.body.querySelector('[data-left]').textContent = e.message; }
+    }
+    tick();
+  }
+
+  async function roster(id, parentView) {
+    var r = await A.call('SESSION_ROSTER', { id: id });
+    var opts = ['', 'Hadir', 'Lewat', 'Cuti', 'Tidak Hadir'];
+    var m = modal('Kehadiran · ' + r.sesi.Tajuk + ' (' + fmtD(r.sesi.Tarikh) + ')',
+      '<div class="row" style="margin-bottom:10px"><button class="btn dark xs" data-all="Hadir">Semua hadir</button><button class="btn dark xs" data-all="Tidak Hadir">Baki = tidak hadir</button></div>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pemain</th><th>Status</th><th>Direkod</th></tr></thead><tbody>' + r.rows.map(function (p) {
+        return '<tr data-sid="' + esc(p.StudentID) + '"><td><b>' + esc(p.IGN) + '</b><div class="small muted">' + esc(p.NamaPenuh) + '</div></td><td><select class="inp" style="margin:0;min-width:140px">' +
+          opts.map(function (o) { return '<option value="' + o + '"' + (o === p.Status ? ' selected' : '') + '>' + (o || '— belum —') + '</option>'; }).join('') + '</select></td><td class="small muted">' + esc(p.Cara || '') + (p.Masa ? '<br>' + esc(fmtD(p.Masa)) : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div><button class="btn block" data-save style="margin-top:12px">Simpan kehadiran</button>', { wide: true });
+    m.body.onclick = async function (e) {
+      var a = e.target.closest('[data-all]');
+      if (a) { m.body.querySelectorAll('tbody select').forEach(function (s2) { if (a.dataset.all === 'Hadir' || !s2.value) s2.value = a.dataset.all; }); return; }
+      var sv = e.target.closest('[data-save]');
+      if (sv) {
+        var rows = Array.prototype.map.call(m.body.querySelectorAll('tbody tr'), function (tr) { return { StudentID: tr.dataset.sid, Status: tr.querySelector('select').value }; });
+        var res = await busy(sv, function () { return A.call('SET_ATTENDANCE', { id: id, rows: rows }); });
+        toast(res.saved + ' rekod dikemas kini'); m.close(); aKehadiran(parentView);
+      }
+    };
+  }
+
+  /* ---------- Scrim (admin) ---------- */
+  async function aScrim(view) {
+    view.innerHTML = spinner();
+    var data;
+    try { data = await A.call('SCRIMS'); } catch (e) { view.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+    var div = ST.scDiv || 'MLBB', L = sl(div), sortK = ST.scSort || 'kda';
+    var pemain = data.pemain.filter(function (p) { return p.Divisyen === div; }).sort(function (a, b) { return (b[sortK] || 0) - (a[sortK] || 0); });
+    var scrims = data.scrims.filter(function (x) { return x.Divisyen === div; });
+    view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Log scrim</h2><div class="row"><div class="arena-filter" style="margin:0">' +
+      Object.keys(CFG.GAMES).map(function (g) { return '<button data-div="' + g + '" class="' + (div === g ? 'on' : '') + '">' + esc(CFG.GAMES[g].short) + '</button>'; }).join('') +
+      '</div><button class="btn sm" data-add>' + ic('plus') + ' Rekod scrim</button></div></div>' +
+      '<div class="sec-title" style="margin-top:4px"><h2>Statistik pemain <small>Bantu pilih skuad utama. Klik tajuk untuk susun.</small></h2></div>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pemain</th>' +
+      [['main', 'Main'], ['winRate', 'Win %'], ['kda', 'KDA'], ['K', L.kn], ['D', L.dn], ['A', L.an], ['mvp', 'MVP']].map(function (c) {
+        return '<th style="cursor:pointer" data-sort="' + c[0] + '">' + esc(c[1]) + (sortK === c[0] ? ' ▼' : '') + '</th>';
+      }).join('') + '<th>' + esc(L.hero) + ' utama</th></tr></thead><tbody>' +
+      (pemain.length ? pemain.map(function (p) {
+        return '<tr><td><div class="row" style="flex-wrap:nowrap">' + avatar(p.Divisyen, p.IGN, fotoOf(p.StudentID), 36) + '<div><b>' + esc(p.IGN) + '</b><div class="small muted">' + esc(p.Role || '') + '</div></div></div></td>' +
+          '<td>' + esc(p.main) + '</td><td>' + esc(p.winRate) + '%</td><td><b style="color:var(--ort)">' + esc(p.kda) + '</b></td><td>' + esc(p.K) + '</td><td>' + esc(p.D) + '</td><td>' + esc(p.A) + '</td><td>' + esc(p.mvp) + '</td><td class="small">' + esc(p.heroUtama.join(', ')) + '</td></tr>';
+      }).join('') : '<tr><td colspan="9"><div class="empty">Belum ada data scrim untuk divisyen ini.</div></td></tr>') + '</tbody></table></div>' +
+      '<div class="sec-title"><h2>Perlawanan <small>' + scrims.length + '</small></h2></div>' +
+      (scrims.length ? '<div class="grid g2">' + scrims.map(function (x) {
+        var a = x.pemain.filter(function (p) { return p.Pihak === 'A'; }), b = x.pemain.filter(function (p) { return p.Pihak === 'B'; });
+        function side(lst) { return lst.map(function (p) { return '<div class="small">' + esc(p.IGN) + (p.Hero ? ' <span class="muted">' + esc(p.Hero) + '</span>' : '') + ' · ' + esc(p.K || 0) + '/' + esc(p.D || 0) + '/' + esc(p.A || 0) + (p.MVP === 'Ya' ? ' <b style="color:var(--ort)">MVP</b>' : '') + '</div>'; }).join('') || '<div class="small muted">—</div>'; }
+        return '<div class="card" style="overflow:hidden">' + gwm(x.Divisyen, 'wm-side') + '<div class="row between"><span class="small muted">' + esc(fmtD(x.Tarikh)) + ' · ' + esc(x.Jenis) + '</span><span class="row"><button class="btn dark xs" data-ed="' + esc(x.ScrimID) + '">' + ic('edit') + '</button><button class="btn dark xs" data-del="' + esc(x.ScrimID) + '">' + ic('trash') + '</button></span></div>' +
+          '<h3 style="margin:8px 0;text-transform:none">' + esc(x.PasukanA) + ' <span style="color:var(--ort)">' + esc(x.SkorA) + '–' + esc(x.SkorB) + '</span> ' + esc(x.PasukanB) + '</h3>' +
+          '<div class="grid g2" style="gap:10px"><div>' + side(a) + '</div><div>' + side(b) + '</div></div>' + (x.Catatan ? '<div class="note small">' + esc(x.Catatan) + '</div>' : '') + '</div>';
+      }).join('') + '</div>' : '<div class="empty">Belum ada scrim.</div>');
+    view.onclick = async function (e) {
+      var t = e.target;
+      var dv = t.closest('[data-div]'); if (dv) { ST.scDiv = dv.dataset.div; return aScrim(view); }
+      var so = t.closest('[data-sort]'); if (so) { ST.scSort = so.dataset.sort; return aScrim(view); }
+      if (t.closest('[data-add]')) return scrimForm({ Divisyen: div, Tarikh: new Date().toISOString().slice(0, 10), Jenis: 'Scrim dalaman', pemain: [] }, view);
+      var ed = t.closest('[data-ed]'); if (ed) return scrimForm(data.scrims.filter(function (x) { return x.ScrimID === ed.dataset.ed; })[0], view);
+      var dl = t.closest('[data-del]');
+      if (dl) { if (!(await confirmBox('Padam rekod scrim ini? XP berkaitan akan ditarik balik.', 'Padam'))) return; await A.call('DELETE_SCRIM', { id: dl.dataset.del }); toast('Dipadam'); aScrim(view); }
+    };
+  }
+
+  function scrimForm(x, parentView) {
+    var div = x.Divisyen, L = sl(div);
+    var studs = ST.adm.students.filter(function (s2) { return s2.Status !== 'Alumni' && s2.Divisyen === div; });
+    var teams = ST.adm.pasukan.filter(function (p) { return p.Divisyen === div; }).map(function (p) { return p.NamaPasukan; });
+    function prow(p) {
+      return '<tr><td><select class="inp" data-f="StudentID" style="margin:0;min-width:150px"><option value="">— pemain —</option>' + studs.map(function (s2) { return '<option value="' + esc(s2.StudentID) + '"' + (p.StudentID === s2.StudentID ? ' selected' : '') + '>' + esc(s2.IGN) + '</option>'; }).join('') + '</select></td>' +
+        '<td><select class="inp" data-f="Pihak" style="margin:0;width:70px"><option' + (p.Pihak !== 'B' ? ' selected' : '') + '>A</option><option' + (p.Pihak === 'B' ? ' selected' : '') + '>B</option></select></td>' +
+        '<td><input class="inp" data-f="Hero" value="' + esc(p.Hero || '') + '" style="margin:0;width:120px"></td>' +
+        ['K', 'D', 'A'].map(function (k) { return '<td><input class="inp" data-f="' + k + '" inputmode="numeric" value="' + esc(p[k] || '') + '" style="margin:0;width:58px;text-align:center"></td>'; }).join('') +
+        '<td style="text-align:center"><input type="radio" name="mvp"' + (p.MVP === 'Ya' ? ' checked' : '') + '></td><td><button class="btn dark xs" data-rm type="button">' + ic('trash') + '</button></td></tr>';
+    }
+    var rows0 = (x.pemain && x.pemain.length) ? x.pemain : [{ Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'B' }, { Pihak: 'B' }, { Pihak: 'B' }, { Pihak: 'B' }, { Pihak: 'B' }].slice(0, div === 'EFOOTBALL' ? 2 : 10);
+    if (div === 'EFOOTBALL' && !(x.pemain && x.pemain.length)) rows0 = [{ Pihak: 'A' }, { Pihak: 'B' }];
+    var m = modal(x.ScrimID ? 'Edit scrim' : 'Rekod scrim ' + gameName(div), '' +
+      '<div class="form-grid">' +
+      '<label class="f">Tarikh<input type="date" data-s="Tarikh" value="' + esc(x.Tarikh || '') + '"></label>' +
+      '<label class="f">Jenis<select data-s="Jenis">' + ['Scrim dalaman', 'Scrim luar', 'Custom tapisan'].map(function (j) { return '<option' + (x.Jenis === j ? ' selected' : '') + '>' + j + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f">Pasukan A<input data-s="PasukanA" list="dl-team" value="' + esc(x.PasukanA || '') + '"></label>' +
+      '<label class="f">Pasukan B / lawan<input data-s="PasukanB" list="dl-team" value="' + esc(x.PasukanB || '') + '"></label>' +
+      '<label class="f">Skor A<input data-s="SkorA" inputmode="numeric" value="' + esc(x.SkorA || '') + '"></label>' +
+      '<label class="f">Skor B<input data-s="SkorB" inputmode="numeric" value="' + esc(x.SkorB || '') + '"></label>' +
+      '<label class="f full">Catatan<input data-s="Catatan" value="' + esc(x.Catatan || '') + '" placeholder="cth: BO3, draft pick, kelemahan rotation"></label>' +
+      '<datalist id="dl-team">' + teams.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist></div>' +
+      '<p class="small muted">Untuk scrim luar, rekod pemain KAGE sahaja (pihak A). Statistik: ' + esc(L.kn + ' / ' + L.dn + ' / ' + L.an) + '.</p>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pemain</th><th>Pihak</th><th>' + esc(L.hero) + '</th><th>' + esc(L.k) + '</th><th>' + esc(L.d) + '</th><th>' + esc(L.a) + '</th><th>MVP</th><th></th></tr></thead><tbody>' + rows0.map(prow).join('') + '</tbody></table></div>' +
+      '<button class="btn dark xs" data-addrow type="button" style="margin-top:8px">' + ic('plus') + ' Tambah pemain</button>' +
+      '<div class="err" data-err></div><button class="btn block" data-save style="margin-top:10px">Simpan scrim</button>', { wide: true });
+    m.body.onclick = async function (e) {
+      var t = e.target;
+      if (t.closest('[data-addrow]')) { m.body.querySelector('tbody').insertAdjacentHTML('beforeend', prow({ Pihak: 'A' })); return; }
+      var rm = t.closest('[data-rm]'); if (rm) { rm.closest('tr').remove(); return; }
+      var sv = t.closest('[data-save]');
+      if (!sv) return;
+      var d = { ScrimID: x.ScrimID || '', Divisyen: div };
+      m.body.querySelectorAll('[data-s]').forEach(function (el) { d[el.dataset.s] = el.value.trim(); });
+      var players = Array.prototype.map.call(m.body.querySelectorAll('tbody tr'), function (tr) {
+        var p = {};
+        tr.querySelectorAll('[data-f]').forEach(function (el) { p[el.dataset.f] = el.value.trim(); });
+        p.MVP = tr.querySelector('input[type=radio]').checked ? 'Ya' : 'Tidak';
+        return p;
+      }).filter(function (p) { return p.StudentID; });
+      try { await A.call('SAVE_SCRIM', { data: d, players: players }); m.close(); toast('Scrim disimpan. XP pemain dikemas kini.'); aScrim(parentView); }
+      catch (er) { m.body.querySelector('[data-err]').textContent = er.message; }
+    };
+  }
+
+  /* ---------- Data & PDPA (superadmin) ---------- */
+  async function aPdpa(view) {
+    view.innerHTML = spinner();
+    var r;
+    try { r = await A.call('PDPA_STATUS'); } catch (e) { view.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+    var c = r.settings, due = r.alumni.filter(function (a) { return a.tamat; });
+    var fields = [
+      { k: 'RETENSI_ALUMNI_BULAN', l: 'Padam data alumni selepas (bulan)', t: 'number' },
+      { k: 'RETENSI_PERMOHONAN_BULAN', l: 'Padam permohonan selesai selepas (bulan)', t: 'number' },
+      { k: 'RETENSI_SS_BULAN', l: 'Padam fail SS latihan selepas (bulan)', t: 'number', hint: 'Rekod & XP kekal, hanya fail gambar dibuang' },
+      { k: 'LEWAT_MINIT', l: 'Kehadiran: dikira lewat selepas (minit)', t: 'number' }
+    ];
+    view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Data & PDPA</h2></div>' +
+      '<div class="grid g4">' + tile('users', due.length, 'Alumni tamat tempoh', r.alumni.length + ' alumni keseluruhan') + tile('list', r.permohonanTamat, 'Permohonan lama', 'Diterima / ditolak') + tile('image', r.ssTamat, 'Fail SS lama', 'Dalam Drive') +
+      tile('shield', r.trigger === true ? 'ON' : 'OFF', 'Pembersihan automatik', r.trigger === true ? 'Setiap hari ~3 pagi' : 'Aktifkan dari menu Sheet') + '</div>' +
+      '<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Tempoh simpanan</h3><form class="form-grid">' + fields.map(function (f) { return fieldHtml(f, c); }).join('') + '</form><button class="btn sm" data-save>Simpan tetapan</button>' +
+      '<p class="small muted">Selaraskan tempoh ini dengan notis privasi (kini: alumni 12 bulan).</p></div>' +
+      '<div class="card"><h3>Jalankan pembersihan</h3><p class="small" style="margin-top:0">Akan dipadam: <b>' + due.length + '</b> alumni (data peribadi, akaun, markah, kehadiran, foto), <b>' + r.permohonanTamat + '</b> permohonan lama, <b>' + r.ssTamat + '</b> fail SS. Rekod pencapaian pasukan kekal tanpa nama.</p>' +
+      '<button class="btn red sm" data-purge' + (due.length + r.permohonanTamat + r.ssTamat ? '' : ' disabled') + '>' + ic('trash') + ' Bersihkan sekarang</button>' +
+      '<p class="small muted">Automatik: dalam Google Sheet, menu <b>KAGE → Aktifkan pembersihan data automatik</b>. Alumni lama tanpa tarikh alumni akan mula dikira dari tarikh pembersihan pertama.</p></div></div>' +
+      '<div class="sec-title"><h2>Alumni <small>' + r.alumni.length + '</small></h2></div>' +
+      (r.alumni.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Nama</th><th>IGN</th><th>Jadi alumni</th><th>Status</th></tr></thead><tbody>' + r.alumni.map(function (a) {
+        return '<tr><td>' + esc(a.StudentID) + '</td><td>' + esc(a.NamaPenuh) + '</td><td>' + esc(a.IGN) + '</td><td>' + esc(fmtD(a.TarikhAlumni) || 'belum direkod') + '</td><td>' + (a.tamat ? '<span class="chip red">Tamat tempoh</span>' : '<span class="chip">Disimpan</span>') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="empty">Tiada alumni.</div>');
+    view.onclick = async function (e) {
+      var t = e.target;
+      var sv = t.closest('[data-save]');
+      if (sv) { await busy(sv, function () { return A.call('SAVE_SETTINGS', { data: readForm(view.querySelector('form'), fields) }); }); toast('Disimpan'); return aPdpa(view); }
+      var pg = t.closest('[data-purge]');
+      if (pg) {
+        if (!(await confirmBox('Padam data yang tamat tempoh secara kekal? Tindakan ini tidak boleh dibatalkan.', 'Padam kekal'))) return;
+        var res = await busy(pg, function () { return A.call('PURGE_NOW'); });
+        toast('Dibersihkan: ' + res.alumni + ' alumni, ' + res.permohonan + ' permohonan, ' + res.ss + ' fail SS'); ST.full = null; aPdpa(view);
+      }
+    };
+  }
+
   async function delEnt(name, id, msg) {
     if (!(await confirmBox(msg, 'Padam'))) return;
     try { await A.call('DELETE_ENTITY', { entity: name, id: id }); toast('Dipadam'); refresh(); }
@@ -1592,6 +1868,13 @@
     bar.classList.remove('hide');
     bar.innerHTML = '<b>MOD DEMO</b> · data rekaan dalam browser anda. Sambung Google Sheet sebenar melalui <b>assets/js/config.js</b> (lihat README).';
   }
+  // Pautan QR kehadiran: portal.html?hadir=SESIID.KOD (disimpan sementara jika belum log masuk)
+  (function () {
+    var h = new URLSearchParams(location.search).get('hadir');
+    if (!h) return;
+    try { sessionStorage.setItem('kage_hadir', h); } catch (e) { /* abaikan */ }
+    history.replaceState(null, '', location.pathname + (A.demo && /demo/.test(location.search) ? '?demo' : ''));
+  })();
   var sess = A.session();
   if (sess.token && sess.role) { ST.role = sess.role; ST.name = sess.name; setWho(); enter(); }
   else viewLogin();

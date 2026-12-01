@@ -133,6 +133,32 @@
         G.upsert_('Permohonan', { AppID: 'AP-DEMO' + i, Tarikh: d(-i) + ' 20:10:00', NamaPenuh: a[0], Tingkatan: a[1], Kelas: a[2], Divisyen: a[3], IGN: a[4], GameID: a[5], Role: a[6], RankTertinggi: a[7], MatchPlayed: a[8], WinRate: a[9], HeroUtama: a[10], TelPelajar: '011-1111 22' + i, TelIbuBapa: '012-2222 33' + i, Email: '', Sebab: 'Minat bertanding dan nak belajar strategi pasukan.', Status: 'Baru' });
       });
 
+    // Sesi latihan & kehadiran (rekaan)
+    var mlbb = ['KG0001', 'KG0002', 'KG0003', 'KG0004', 'KG0005', 'KG0006', 'KG0007', 'KG0008', 'KG0009', 'KG0010'];
+    [-21, -14, -7].forEach(function (off, i) {
+      var id = 'SS-DEMO' + i;
+      G.upsert_('Sesi', { SesiID: id, Tarikh: d(off), Divisyen: 'MLBB', Tajuk: 'Latihan mingguan Sabtu', Mula: '08:00', Tamat: '10:00', Rahsia: G.Utilities.getUuid(), XP: '5', Status: 'Ditutup', DibuatOleh: 'PENGURUS' });
+      mlbb.forEach(function (sid, j) {
+        var st = (j + i) % 5 === 0 ? 'Tidak Hadir' : ((j + i) % 4 === 0 ? 'Lewat' : 'Hadir');
+        if (sid === 'KG0006' && i < 2) st = 'Tidak Hadir';
+        G.upsert_('Kehadiran', { KID: G.newId_('K'), SesiID: id, StudentID: sid, Status: st, Masa: d(off) + ' 08:05:00', Cara: 'QR', Catatan: '' });
+      });
+    });
+    G.upsert_('Sesi', { SesiID: 'SS-HARIINI', Tarikh: d(0), Divisyen: 'SEMUA', Tajuk: 'Latihan & taklimat kejohanan', Mula: '', Tamat: '', Rahsia: G.Utilities.getUuid(), XP: '5', Status: 'Dibuka', DibuatOleh: 'PENGURUS' });
+
+    // Scrim (rekaan)
+    var heroes = { KG0001: 'Fanny', KG0002: 'Beatrix', KG0003: 'Khufra', KG0004: 'Valentina', KG0010: 'Yu Zhong', KG0005: 'Paquito', KG0006: 'Tigreal', KG0007: 'Ling', KG0008: 'Brody', KG0009: 'Kagura' };
+    [[-20, 3, 1], [-13, 2, 3], [-6, 3, 2], [-2, 1, 0]].forEach(function (x, i) {
+      var sa2 = { u: 'PENGURUS', role: 'admin' };
+      var A = ['KG0001', 'KG0002', 'KG0003', 'KG0004', 'KG0010'], B = ['KG0005', 'KG0006', 'KG0007', 'KG0008', 'KG0009'];
+      var players = A.map(function (id, j) { return { StudentID: id, Pihak: 'A', Hero: heroes[id], K: String(3 + ((i + j) * 3) % 9), D: String(1 + (i + j) % 4), A: String(4 + (j * 2 + i) % 8), MVP: x[1] > x[2] && j === (i % 5) ? 'Ya' : 'Tidak' }; })
+        .concat(B.map(function (id, j) { return { StudentID: id, Pihak: 'B', Hero: heroes[id], K: String(2 + ((i + j) * 5) % 8), D: String(2 + (i + j) % 5), A: String(3 + (j + i) % 7), MVP: x[2] > x[1] && j === 1 ? 'Ya' : 'Tidak' }; }));
+      G.saveScrim_({ data: { Tarikh: d(x[0]), Divisyen: 'MLBB', Jenis: 'Scrim dalaman', PasukanA: 'KAGE Skuad Utama', PasukanB: 'KAGE Rising', SkorA: String(x[1]), SkorB: String(x[2]), Catatan: 'BO' + (x[1] + x[2] > 3 ? 5 : 3) }, players: players }, sa2);
+    });
+
+    // Alumni lama untuk demo pembersihan PDPA
+    G.upsert_('Pelajar', { StudentID: 'KG0099', NamaPenuh: 'ALUMNI CONTOH BIN LAMA', Divisyen: 'MLBB', IGN: 'OldBoy', Status: 'Alumni', TarikhAlumni: d(-420), Tingkatan: '5', ConsentIbuBapa: 'Ya' });
+
     G.KAGE_DEMO.markSeeded();
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
