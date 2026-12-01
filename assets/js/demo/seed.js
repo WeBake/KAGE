@@ -156,6 +156,11 @@
       G.saveScrim_({ data: { Tarikh: d(x[0]), Divisyen: 'MLBB', Jenis: 'Scrim dalaman', PasukanA: 'KAGE Skuad Utama', PasukanB: 'KAGE Rising', SkorA: String(x[1]), SkorB: String(x[2]), Catatan: 'BO' + (x[1] + x[2] > 3 ? 5 : 3) }, players: players }, sa2);
     });
 
+    G.saveScrim_({ data: { Tarikh: d(-3), Divisyen: 'PUBG', Jenis: 'Scrim luar', PasukanA: 'KAGE Squad PUBG', PasukanB: 'Lobi scrim daerah', Kedudukan: '1', JumlahPasukan: '22', Catatan: 'Erangel, zon akhir Pochinki' },
+      players: [{ StudentID: 'KG0011', Pihak: 'A', Hero: 'M416', K: '4', D: '875', A: '2', MVP: 'Ya' }, { StudentID: 'KG0012', Pihak: 'A', Hero: 'Kar98k', K: '3', D: '640', A: '1' }, { StudentID: 'KG0013', Pihak: 'A', Hero: 'UMP45', K: '5', D: '910', A: '0' }, { StudentID: 'KG0014', Pihak: 'A', Hero: 'M762', K: '1', D: '320', A: '3' }] }, { u: 'PENGURUS', role: 'admin' });
+    G.saveScrim_({ data: { Tarikh: d(-10), Divisyen: 'PUBG', Jenis: 'Scrim luar', PasukanA: 'KAGE Squad PUBG', PasukanB: 'Lobi scrim daerah', Kedudukan: '2', JumlahPasukan: '26' },
+      players: [{ StudentID: 'KG0011', Pihak: 'A', Hero: 'M416', K: '2', D: '842', A: '1' }, { StudentID: 'KG0012', Pihak: 'A', Hero: 'Kar98k', K: '4', D: '875', A: '2', MVP: 'Ya' }, { StudentID: 'KG0013', Pihak: 'A', K: '3', D: '318', A: '2' }] }, { u: 'PENGURUS', role: 'admin' });
+
     // Alumni lama untuk demo pembersihan PDPA
     G.upsert_('Pelajar', { StudentID: 'KG0099', NamaPenuh: 'ALUMNI CONTOH BIN LAMA', Divisyen: 'MLBB', IGN: 'OldBoy', Status: 'Alumni', TarikhAlumni: d(-420), Tingkatan: '5', ConsentIbuBapa: 'Ya' });
 

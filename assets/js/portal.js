@@ -200,12 +200,28 @@
 
   /* ---------- Label statistik scrim ikut game ---------- */
   var SCRIM_LABEL = {
-    MLBB: { hero: 'Hero', k: 'K', d: 'D', a: 'A', kn: 'Kill', dn: 'Death', an: 'Assist' },
-    PUBG: { hero: 'Senjata', k: 'Kill', d: 'Mati', a: 'Assist', kn: 'Kill', dn: 'Mati', an: 'Assist' },
-    EFOOTBALL: { hero: 'Formasi', k: 'Gol', d: 'Bolos', a: 'Assist', kn: 'Gol', dn: 'Bolos', an: 'Assist' }
+    MLBB: { hero: 'Hero', k: 'K', d: 'D', a: 'A', kn: 'Kill', dn: 'Death', an: 'Assist', metric: 'KDA', metricSub: '(Kill + Assist) ÷ Death', win: 'Menang' },
+    PUBG: { hero: 'Senjata', k: 'Kill', d: 'Damage', a: 'Revive', kn: 'Kill', dn: 'Damage', an: 'Revive', metric: 'Purata kill', metricSub: 'Kill setiap perlawanan', win: 'Chicken dinner' },
+    EFOOTBALL: { hero: 'Formasi', k: 'Gol', d: 'Bolos', a: 'Assist', kn: 'Gol', dn: 'Bolos', an: 'Assist', metric: 'Ratio', metricSub: '(Gol + Assist) ÷ Bolos', win: 'Menang' }
   };
   function sl(div) { return SCRIM_LABEL[div] || SCRIM_LABEL.MLBB; }
   var HADIR_CHIP = { Hadir: 'green', Lewat: 'or', Cuti: 'cyan', 'Tidak Hadir': 'red' };
+  function scoreLine(x) {
+    if (x.Divisyen === 'PUBG') return esc(x.PasukanA) + ' <span style="color:var(--ort)">#' + esc(x.Kedudukan) + (x.JumlahPasukan ? '/' + esc(x.JumlahPasukan) : '') + '</span>' + (String(x.Kedudukan) === '1' ? ' <span class="chip gold">' + ic('trophy') + ' Chicken dinner</span>' : '');
+    return esc(x.PasukanA) + ' <span style="color:var(--ort)">' + esc(x.SkorA) + '–' + esc(x.SkorB) + '</span> ' + esc(x.PasukanB);
+  }
+  function teamCards(su, mineOnly) {
+    if (!su || !su.pasukan || !su.pasukan.length) return '';
+    return '<div class="grid g2">' + su.pasukan.filter(function (t) { return !mineOnly || t.ahli.some(function (a) { return a.saya; }); }).map(function (t) {
+      var mine = t.ahli.some(function (a) { return a.saya; });
+      return '<div class="card team' + (mine ? ' glow' : '') + '" style="overflow:hidden">' + gwm(t.Divisyen, 'wm-side') + '<div class="side">' + esc(t.nama.replace(/^KAGE /, '').replace(/ \(.*\)$/, '')) + '</div><div class="body">' +
+        '<div class="row between"><h3 style="margin:0">' + esc(t.nama) + '</h3>' + (mine ? '<span class="chip or">Pasukan anda</span>' : (t.xp !== undefined ? '<span class="small muted">' + esc(t.xp) + ' XP</span>' : '')) + '</div>' +
+        (t.kosong && t.kosong.length ? '<div class="small" style="color:var(--red)">Role kosong: ' + esc(t.kosong.join(', ')) + '</div>' : '') +
+        t.ahli.map(function (a) {
+          return '<div class="member' + (a.saya ? ' me' : '') + '"><b>' + esc(a.IGN) + '</b><span class="row" style="gap:6px"><span class="chip' + (a.offRole ? ' or' : '') + '">' + esc(a.Slot) + '</span>' + (a.offRole ? '<span class="small muted" title="Role asal">(' + esc(a.RoleAsal) + ')</span>' : '') + '</span></div>';
+        }).join('') + '</div></div>';
+    }).join('') + '</div>' + (su.lebihan && su.lebihan.length ? '<p class="small muted">Menunggu giliran: ' + su.lebihan.map(function (a) { return esc(a.IGN); }).join(', ') + '</p>' : '');
+  }
   function hadirChip(st) { return st ? '<span class="chip ' + (HADIR_CHIP[st] || '') + '">' + esc(st) + '</span>' : '<span class="chip">Belum</span>'; }
 
   /* ---------- Logo game ---------- */
@@ -382,7 +398,7 @@
   async function doCheckIn(sesiId, kod, btn) {
     try {
       var r = await busy(btn, function () { return A.call('CHECK_IN', { sesiId: sesiId, kod: kod }); });
-      toast(r.sudah ? 'Anda sudah direkod ' + r.status.toLowerCase() + ' untuk ' + r.Tajuk : 'Kehadiran direkod: ' + r.status + ' (+' + r.XP + ' XP). ' + r.Tajuk);
+      toast(r.sudah ? 'Anda sudah direkod ' + r.status.toLowerCase() + ' untuk ' + r.Tajuk : 'Kehadiran direkod: ' + r.status + ' (+' + r.XP + ' XP' + (r.status === 'Lewat' ? ', XP penuh ' + r.XPPenuh : '') + '). ' + r.Tajuk);
       ST.tab = 'latihan'; loadStudent(true);
     } catch (e) { /* toast sudah dipapar */ }
   }
@@ -548,11 +564,16 @@
       (open.length ? '<p class="small" style="margin-top:0">Sesi dibuka sekarang: <b>' + esc(open[0].Tajuk) + '</b>. Imbas QR di skrin guna kamera telefon, atau taip kod 6 huruf di bawah.</p>' : '<p class="small muted" style="margin-top:0">Tiada sesi dibuka sekarang. Bila latihan bermula, imbas QR di skrin jurulatih.</p>') +
       '<div class="row" style="flex-wrap:nowrap"><input class="inp" data-kod maxlength="6" placeholder="KOD" autocapitalize="characters" style="margin:0;font-family:var(--font-d);font-size:26px;letter-spacing:.2em;text-transform:uppercase;text-align:center"' + (open.length ? '' : ' disabled') + '>' +
       '<button class="btn" data-checkin="' + esc(open[0] ? open[0].SesiID : '') + '"' + (open.length ? '' : ' disabled') + '>' + ic('check') + ' Hadir</button></div>' +
-      '<p class="small muted" style="margin:8px 0 0">Kod bertukar setiap minit. Hadir = XP penuh, lewat = separuh.</p></div>' +
+      '<p class="small muted" style="margin:8px 0 0">Daftar sebelum waktu lewat untuk XP penuh. Lewat = XP dikurangkan.</p></div>' +
       '<div class="card"><h3>Rekod terkini</h3>' + (k.sesi.length ? k.sesi.map(function (x) {
         return '<div class="member"><div><b>' + esc(x.Tajuk) + '</b><div class="small muted">' + esc(fmtD(x.Tarikh)) + (x.Mula ? ' · ' + esc(x.Mula) + (x.Tamat ? '–' + esc(x.Tamat) : '') : '') + ' · ' + esc(x.XP) + ' XP</div></div>' +
           (x.terbuka && !x.Status ? '<span class="chip or">Dibuka</span>' : hadirChip(x.Status || (x.terbuka ? '' : 'Tidak Hadir'))) + '</div>';
-      }).join('') : '<div class="empty">Belum ada sesi.</div>') + '</div></div>';
+      }).join('') : '<div class="empty">Belum ada sesi.</div>') + '</div></div>' +
+      (function () {
+        var today = k.sesi.filter(function (x) { return x.susunan && x.susunan.pasukan && x.susunan.pasukan.length; })[0];
+        if (!today) return '';
+        return '<div class="sec-title"><h2>Pasukan latihan hari ini <small>' + esc(today.Tajuk) + ' · disusun ikut role ahli yang hadir</small></h2></div>' + teamCards(today.susunan, false);
+      })();
   }
 
   function sLatihan() {
@@ -612,21 +633,21 @@
     var d = ST.d, sc = d.scrim, L = sl(d.me.Divisyen), me = sc.saya;
     return '<div class="sec-title" style="margin-top:0"><h2>Prestasi scrim saya</h2></div>' +
       (me ? '<div class="grid g4">' +
-        tile('sword', me.main, 'Perlawanan', me.menang + ' menang') +
-        tile('chart', me.winRate + '%', 'Win rate', 'Scrim dalaman & luar') +
-        tile('target', me.kda, 'KDA', '(' + L.kn + ' + ' + L.an + ') ÷ ' + L.dn + ' · ' + me.K + '/' + me.D + '/' + me.A) +
+        tile('sword', me.main, 'Perlawanan', 'Scrim dalaman & luar') +
+        tile('trophy', me.menang, L.win, me.winRate + '% daripada ' + me.main + ' perlawanan') +
+        tile('target', me.kda, L.metric, L.metricSub + ' · ' + L.kn + ' ' + me.K + ' / ' + L.dn + ' ' + me.D + ' / ' + L.an + ' ' + me.A) +
         tile('star', me.mvp, 'MVP', me.heroUtama.length ? L.hero + ' utama: ' + me.heroUtama.join(', ') : '') + '</div>'
         : '<div class="empty">Anda belum direkod dalam mana-mana scrim. Sertai custom match & scrim untuk kumpul statistik (+2 XP main, +3 menang, +5 MVP).</div>') +
       '<div class="grid g2" style="margin-top:16px">' +
       '<div class="card"><h3>Scrim terkini ' + glogo(d.me.Divisyen, 'c lg') + '</h3>' + (sc.terkini.length ? sc.terkini.map(function (x) {
         var y = x.saya;
-        return '<div class="member" style="align-items:flex-start"><div><b>' + esc(x.PasukanA) + ' <span style="color:var(--ort)">' + esc(x.SkorA) + '–' + esc(x.SkorB) + '</span> ' + esc(x.PasukanB) + '</b>' +
+        return '<div class="member" style="align-items:flex-start"><div><b>' + scoreLine(x) + '</b>' +
           '<div class="small muted">' + esc(fmtD(x.Tarikh)) + ' · ' + esc(x.Jenis) + '</div>' +
           (y ? '<div class="small">' + (y.Hero ? esc(y.Hero) + ' · ' : '') + esc(y.K || 0) + '/' + esc(y.D || 0) + '/' + esc(y.A || 0) + (y.MVP === 'Ya' ? ' · <b style="color:var(--ort)">MVP</b>' : '') + '</div>' : '') + '</div>' +
-          (y ? '<span class="chip ' + (y.menang ? 'green' : 'red') + '">' + (y.menang ? 'Menang' : 'Kalah') + '</span>' : '') + '</div>';
+          (y ? (x.Divisyen === 'PUBG' ? (y.menang ? '' : '<span class="chip">#' + esc(x.Kedudukan) + '</span>') : '<span class="chip ' + (y.menang ? 'green' : 'red') + '">' + (y.menang ? 'Menang' : 'Kalah') + '</span>') : '') + '</div>';
       }).join('') : '<div class="empty">Belum ada scrim direkod.</div>') + '</div>' +
-      '<div class="card"><h3>Papan KDA divisyen</h3><p class="small muted" style="margin-top:-6px">Minimum 3 perlawanan.</p>' + (sc.papan.length ? '<table class="lb"><tbody>' + sc.papan.map(function (r, i) {
-        return '<tr class="' + (r.me ? 'me' : '') + '"><td class="pos">' + (i + 1) + '</td><td><b>' + esc(r.IGN) + '</b><div class="small muted">' + esc(r.main) + ' main · ' + esc(r.winRate) + '% menang · ' + esc(r.mvp) + ' MVP</div></td><td class="xp">' + esc(r.kda) + '</td></tr>';
+      '<div class="card"><h3>Papan ' + esc(L.metric) + ' divisyen</h3><p class="small muted" style="margin-top:-6px">Minimum 3 perlawanan.</p>' + (sc.papan.length ? '<table class="lb"><tbody>' + sc.papan.map(function (r, i) {
+        return '<tr class="' + (r.me ? 'me' : '') + '"><td class="pos">' + (i + 1) + '</td><td><b>' + esc(r.IGN) + '</b><div class="small muted">' + esc(r.main) + ' main · ' + esc(r.menang) + ' ' + esc(L.win.toLowerCase()) + (d.me.Divisyen === 'PUBG' ? ' · purata damage ' + esc(r.purataD) : '') + ' · ' + esc(r.mvp) + ' MVP</div></td><td class="xp">' + esc(r.kda) + '</td></tr>';
       }).join('') + '</tbody></table>' : '<div class="empty">Belum cukup data.</div>') + '</div></div>';
   }
 
@@ -1603,13 +1624,13 @@
     try { list = await A.call('SESSIONS'); } catch (e) { view.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
     var today = new Date().toISOString().slice(0, 10);
     view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Kehadiran latihan</h2><button class="btn sm" data-add>' + ic('plus') + ' Sesi baharu</button></div>' +
-      '<p class="small muted" style="margin-top:-4px">Buka sesi → klik <b>Papar QR</b> di projektor/skrin. Pelajar imbas dengan kamera telefon (perlu log masuk portal). Kod bertukar setiap minit supaya tak boleh dikongsi kepada yang tak hadir. Tandakan manual untuk yang tiada telefon atau bercuti.</p>' +
+      '<p class="small muted" style="margin-top:-4px">Buka sesi → klik <b>Papar QR</b> di projektor/skrin. Pelajar imbas dengan kamera telefon (perlu log masuk portal). Kod sama sepanjang sesi; daftar selepas waktu lewat dikira <b>Lewat</b> dan XP dikurangkan. QR tutup automatik selepas waktu tamat. Lepas kehadiran diambil, klik <b>Pasukan</b> untuk susun pasukan ikut role ahli yang hadir.</p>' +
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tarikh</th><th>Sesi</th><th>Div</th><th>Masa</th><th>Hadir</th><th>Status</th><th></th></tr></thead><tbody>' +
       (list.length ? list.map(function (x) {
         return '<tr><td>' + esc(fmtD(x.Tarikh)) + '</td><td><b>' + esc(x.Tajuk) + '</b><div class="small muted">' + esc(x.XP) + ' XP</div></td><td>' + esc(gameName(x.Divisyen)) + '</td><td>' + esc(x.Mula || '-') + (x.Tamat ? '–' + esc(x.Tamat) : '') + '</td>' +
           '<td><b>' + esc(x.hadir) + '</b>/' + esc(x.jumlah) + '</td><td>' + statusChip(x.Status) + '</td>' +
           '<td class="act">' + (x.Status === 'Dibuka' && x.Tarikh === today ? '<button class="btn xs" data-qr="' + esc(x.SesiID) + '">' + ic('eye') + ' Papar QR</button> ' : '') +
-          '<button class="btn dark xs" data-ros="' + esc(x.SesiID) + '">' + ic('list') + ' Senarai</button> <button class="btn dark xs" data-ed="' + esc(x.SesiID) + '">' + ic('edit') + '</button> <button class="btn dark xs" data-del="' + esc(x.SesiID) + '">' + ic('trash') + '</button></td></tr>';
+          '<button class="btn dark xs" data-ros="' + esc(x.SesiID) + '">' + ic('list') + ' Senarai</button> <button class="btn dark xs" data-tm="' + esc(x.SesiID) + '">' + ic('users') + ' Pasukan</button> <button class="btn dark xs" data-ed="' + esc(x.SesiID) + '">' + ic('edit') + '</button> <button class="btn dark xs" data-del="' + esc(x.SesiID) + '">' + ic('trash') + '</button></td></tr>';
       }).join('') : '<tr><td colspan="7"><div class="empty">Belum ada sesi. Cipta sesi untuk latihan Sabtu ini.</div></td></tr>') + '</tbody></table></div>';
     function form(data) {
       openForm({
@@ -1628,6 +1649,7 @@
       if (dl) { if (!(await confirmBox('Padam sesi ini berserta rekod kehadiran?', 'Padam'))) return; await A.call('DELETE_SESSION', { id: dl.dataset.del }); toast('Dipadam'); return aKehadiran(view); }
       var qr = t.closest('[data-qr]'); if (qr) return showQR(list.filter(function (x) { return x.SesiID === qr.dataset.qr; })[0]);
       var ro = t.closest('[data-ros]'); if (ro) return roster(ro.dataset.ros, view);
+      var tmb = t.closest('[data-tm]'); if (tmb) return teamsModal(list.filter(function (x) { return x.SesiID === tmb.dataset.tm; })[0], view);
     };
   }
 
@@ -1636,29 +1658,30 @@
     var m = modal(x.Tajuk, '<div style="text-align:center"><div class="small muted">Imbas dengan kamera telefon, log masuk portal, kehadiran direkod automatik</div>' +
       '<div data-qrbox style="max-width:min(68vh,460px);margin:14px auto;background:#fff;padding:10px;border-radius:12px"></div>' +
       '<div style="font-family:var(--font-d);font-size:72px;line-height:1;letter-spacing:.18em;color:var(--navy)" data-code>······</div>' +
-      '<div class="small muted" data-left></div></div>', { wide: true });
-    var timer = null, alive = true;
-    async function tick() {
-      if (!alive || !document.body.contains(m.el)) { alive = false; return; }
-      try {
-        var r = await A.call('SESSION_CODE', { id: x.SesiID });
-        if (!r.terbuka) { m.body.querySelector('[data-left]').textContent = 'Sesi tidak dibuka: ' + r.sebab; return; }
-        var q = window.qrcode(0, 'M');
-        q.addData(base + '?hadir=' + encodeURIComponent(x.SesiID + '.' + r.kod));
-        q.make();
-        m.body.querySelector('[data-qrbox]').innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
-        m.body.querySelector('[data-code]').textContent = r.kod;
-        var left = r.bakiSaat;
-        clearInterval(timer);
-        timer = setInterval(function () {
-          left--;
-          if (!document.body.contains(m.el)) { clearInterval(timer); alive = false; return; }
-          m.body.querySelector('[data-left]').textContent = 'Kod baharu dalam ' + Math.max(0, left) + ' saat';
-          if (left <= 0) { clearInterval(timer); tick(); }
-        }, 1000);
-      } catch (e) { m.body.querySelector('[data-left]').textContent = e.message; }
-    }
-    tick();
+      '<div class="small" data-left style="margin-top:6px"></div></div>', { wide: true });
+    A.call('SESSION_CODE', { id: x.SesiID }).then(function (r) {
+      var info = m.body.querySelector('[data-left]');
+      if (!r.terbuka) { info.textContent = 'Sesi tidak dibuka: ' + r.sebab; return; }
+      var q = window.qrcode(0, 'M');
+      q.addData(base + '?hadir=' + encodeURIComponent(x.SesiID + '.' + r.kod));
+      q.make();
+      m.body.querySelector('[data-qrbox]').innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+      m.body.querySelector('[data-code]').textContent = r.kod;
+      info.innerHTML = r.lewatPada ? 'Daftar sebelum <b>' + esc(r.lewatPada) + '</b> untuk ' + esc(r.xp) + ' XP. Selepas itu <b style="color:var(--red)">Lewat</b>: ' + esc(r.lewatXP) + ' XP sahaja.' + (x.Tamat ? ' QR tutup pada ' + esc(x.Tamat) + '.' : '') : 'Hadir = ' + esc(r.xp) + ' XP.';
+    }).catch(function (e) { m.body.querySelector('[data-left]').textContent = e.message; });
+  }
+
+  function teamsModal(x, parentView) {
+    var su = null;
+    try { su = x.Susunan ? JSON.parse(x.Susunan) : null; } catch (e) { su = null; }
+    var m = modal('Pasukan latihan · ' + x.Tajuk, '<p class="small muted" style="margin-top:0">Disusun daripada ahli yang <b>Hadir/Lewat</b> sahaja, ikut role utama. Dalam setiap role, pemain XP tinggi diberi kepada pasukan yang lebih lemah supaya seimbang. Role tanpa pemain diisi off-role (oren). Susun semula bila ada ahli lewat masuk. Pelajar nampak susunan ni dalam tab Latihan.</p>' +
+      '<button class="btn sm" data-gen>' + ic('users') + (su ? ' Susun semula' : ' Susun pasukan') + '</button><div data-out style="margin-top:14px">' + (su ? teamCards(su, false) + '<p class="small muted">Dijana ' + esc(fmtD(su.dijana)) + ' oleh ' + esc(su.oleh) + '</p>' : '') + '</div>', { wide: true });
+    m.body.querySelector('[data-gen]').onclick = async function () {
+      var r = await busy(this, function () { return A.call('SESSION_TEAMS', { id: x.SesiID }); });
+      x.Susunan = JSON.stringify(r);
+      m.body.querySelector('[data-out]').innerHTML = teamCards(r, false);
+      toast(r.pasukan.length + ' pasukan disusun');
+    };
   }
 
   async function roster(id, parentView) {
@@ -1695,19 +1718,19 @@
       '</div><button class="btn sm" data-add>' + ic('plus') + ' Rekod scrim</button></div></div>' +
       '<div class="sec-title" style="margin-top:4px"><h2>Statistik pemain <small>Bantu pilih skuad utama. Klik tajuk untuk susun.</small></h2></div>' +
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pemain</th>' +
-      [['main', 'Main'], ['winRate', 'Win %'], ['kda', 'KDA'], ['K', L.kn], ['D', L.dn], ['A', L.an], ['mvp', 'MVP']].map(function (c) {
+      [['main', 'Main'], ['menang', L.win], ['winRate', 'Win %'], ['kda', L.metric], ['K', L.kn], ['D', L.dn], ['A', L.an], ['mvp', 'MVP']].map(function (c) {
         return '<th style="cursor:pointer" data-sort="' + c[0] + '">' + esc(c[1]) + (sortK === c[0] ? ' ▼' : '') + '</th>';
       }).join('') + '<th>' + esc(L.hero) + ' utama</th></tr></thead><tbody>' +
       (pemain.length ? pemain.map(function (p) {
         return '<tr><td><div class="row" style="flex-wrap:nowrap">' + avatar(p.Divisyen, p.IGN, fotoOf(p.StudentID), 36) + '<div><b>' + esc(p.IGN) + '</b><div class="small muted">' + esc(p.Role || '') + '</div></div></div></td>' +
-          '<td>' + esc(p.main) + '</td><td>' + esc(p.winRate) + '%</td><td><b style="color:var(--ort)">' + esc(p.kda) + '</b></td><td>' + esc(p.K) + '</td><td>' + esc(p.D) + '</td><td>' + esc(p.A) + '</td><td>' + esc(p.mvp) + '</td><td class="small">' + esc(p.heroUtama.join(', ')) + '</td></tr>';
-      }).join('') : '<tr><td colspan="9"><div class="empty">Belum ada data scrim untuk divisyen ini.</div></td></tr>') + '</tbody></table></div>' +
+          '<td>' + esc(p.main) + '</td><td>' + esc(p.menang) + '</td><td>' + esc(p.winRate) + '%</td><td><b style="color:var(--ort)">' + esc(p.kda) + '</b></td><td>' + esc(p.K) + '</td><td>' + esc(p.D) + '</td><td>' + esc(p.A) + '</td><td>' + esc(p.mvp) + '</td><td class="small">' + esc(p.heroUtama.join(', ')) + '</td></tr>';
+      }).join('') : '<tr><td colspan="10"><div class="empty">Belum ada data scrim untuk divisyen ini.</div></td></tr>') + '</tbody></table></div>' +
       '<div class="sec-title"><h2>Perlawanan <small>' + scrims.length + '</small></h2></div>' +
       (scrims.length ? '<div class="grid g2">' + scrims.map(function (x) {
         var a = x.pemain.filter(function (p) { return p.Pihak === 'A'; }), b = x.pemain.filter(function (p) { return p.Pihak === 'B'; });
         function side(lst) { return lst.map(function (p) { return '<div class="small">' + esc(p.IGN) + (p.Hero ? ' <span class="muted">' + esc(p.Hero) + '</span>' : '') + ' · ' + esc(p.K || 0) + '/' + esc(p.D || 0) + '/' + esc(p.A || 0) + (p.MVP === 'Ya' ? ' <b style="color:var(--ort)">MVP</b>' : '') + '</div>'; }).join('') || '<div class="small muted">—</div>'; }
         return '<div class="card" style="overflow:hidden">' + gwm(x.Divisyen, 'wm-side') + '<div class="row between"><span class="small muted">' + esc(fmtD(x.Tarikh)) + ' · ' + esc(x.Jenis) + '</span><span class="row"><button class="btn dark xs" data-ed="' + esc(x.ScrimID) + '">' + ic('edit') + '</button><button class="btn dark xs" data-del="' + esc(x.ScrimID) + '">' + ic('trash') + '</button></span></div>' +
-          '<h3 style="margin:8px 0;text-transform:none">' + esc(x.PasukanA) + ' <span style="color:var(--ort)">' + esc(x.SkorA) + '–' + esc(x.SkorB) + '</span> ' + esc(x.PasukanB) + '</h3>' +
+          '<h3 style="margin:8px 0;text-transform:none">' + scoreLine(x) + '</h3>' +
           '<div class="grid g2" style="gap:10px"><div>' + side(a) + '</div><div>' + side(b) + '</div></div>' + (x.Catatan ? '<div class="note small">' + esc(x.Catatan) + '</div>' : '') + '</div>';
       }).join('') + '</div>' : '<div class="empty">Belum ada scrim.</div>');
     view.onclick = async function (e) {
@@ -1734,17 +1757,21 @@
     }
     var rows0 = (x.pemain && x.pemain.length) ? x.pemain : [{ Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'B' }, { Pihak: 'B' }, { Pihak: 'B' }, { Pihak: 'B' }, { Pihak: 'B' }].slice(0, div === 'EFOOTBALL' ? 2 : 10);
     if (div === 'EFOOTBALL' && !(x.pemain && x.pemain.length)) rows0 = [{ Pihak: 'A' }, { Pihak: 'B' }];
+    if (div === 'PUBG' && !(x.pemain && x.pemain.length)) rows0 = [{ Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }];
     var m = modal(x.ScrimID ? 'Edit scrim' : 'Rekod scrim ' + gameName(div), '' +
       '<div class="form-grid">' +
       '<label class="f">Tarikh<input type="date" data-s="Tarikh" value="' + esc(x.Tarikh || '') + '"></label>' +
       '<label class="f">Jenis<select data-s="Jenis">' + ['Scrim dalaman', 'Scrim luar', 'Custom tapisan'].map(function (j) { return '<option' + (x.Jenis === j ? ' selected' : '') + '>' + j + '</option>'; }).join('') + '</select></label>' +
       '<label class="f">Pasukan A<input data-s="PasukanA" list="dl-team" value="' + esc(x.PasukanA || '') + '"></label>' +
-      '<label class="f">Pasukan B / lawan<input data-s="PasukanB" list="dl-team" value="' + esc(x.PasukanB || '') + '"></label>' +
-      '<label class="f">Skor A<input data-s="SkorA" inputmode="numeric" value="' + esc(x.SkorA || '') + '"></label>' +
-      '<label class="f">Skor B<input data-s="SkorB" inputmode="numeric" value="' + esc(x.SkorB || '') + '"></label>' +
+      '<label class="f">' + (div === 'PUBG' ? 'Lobi / lawan (pilihan)' : 'Pasukan B / lawan') + '<input data-s="PasukanB" list="dl-team" value="' + esc(x.PasukanB === 'Lobi' ? '' : (x.PasukanB || '')) + '"></label>' +
+      (div === 'PUBG' ?
+        '<label class="f">Kedudukan squad (#)<input data-s="Kedudukan" inputmode="numeric" value="' + esc(x.Kedudukan || '') + '" placeholder="1 = chicken dinner"></label>' +
+        '<label class="f">Jumlah pasukan dalam lobi<input data-s="JumlahPasukan" inputmode="numeric" value="' + esc(x.JumlahPasukan || '') + '" placeholder="cth 26"></label>'
+        : '<label class="f">Skor A<input data-s="SkorA" inputmode="numeric" value="' + esc(x.SkorA || '') + '"></label>' +
+        '<label class="f">Skor B<input data-s="SkorB" inputmode="numeric" value="' + esc(x.SkorB || '') + '"></label>') +
       '<label class="f full">Catatan<input data-s="Catatan" value="' + esc(x.Catatan || '') + '" placeholder="cth: BO3, draft pick, kelemahan rotation"></label>' +
       '<datalist id="dl-team">' + teams.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist></div>' +
-      '<p class="small muted">Untuk scrim luar, rekod pemain KAGE sahaja (pihak A). Statistik: ' + esc(L.kn + ' / ' + L.dn + ' / ' + L.an) + '.</p>' +
+      '<p class="small muted">' + (div === 'PUBG' ? 'Rekod squad KAGE (pihak A). Kedudukan #1 = chicken dinner, dikira menang.' : 'Untuk scrim luar, rekod pemain KAGE sahaja (pihak A).') + ' Statistik: ' + esc(L.kn + ' / ' + L.dn + ' / ' + L.an) + '.</p>' +
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pemain</th><th>Pihak</th><th>' + esc(L.hero) + '</th><th>' + esc(L.k) + '</th><th>' + esc(L.d) + '</th><th>' + esc(L.a) + '</th><th>MVP</th><th></th></tr></thead><tbody>' + rows0.map(prow).join('') + '</tbody></table></div>' +
       '<button class="btn dark xs" data-addrow type="button" style="margin-top:8px">' + ic('plus') + ' Tambah pemain</button>' +
       '<div class="err" data-err></div><button class="btn block" data-save style="margin-top:10px">Simpan scrim</button>', { wide: true });
@@ -1777,7 +1804,8 @@
       { k: 'RETENSI_ALUMNI_BULAN', l: 'Padam data alumni selepas (bulan)', t: 'number' },
       { k: 'RETENSI_PERMOHONAN_BULAN', l: 'Padam permohonan selesai selepas (bulan)', t: 'number' },
       { k: 'RETENSI_SS_BULAN', l: 'Padam fail SS latihan selepas (bulan)', t: 'number', hint: 'Rekod & XP kekal, hanya fail gambar dibuang' },
-      { k: 'LEWAT_MINIT', l: 'Kehadiran: dikira lewat selepas (minit)', t: 'number' }
+      { k: 'LEWAT_MINIT', l: 'Kehadiran: dikira lewat selepas (minit)', t: 'number' },
+      { k: 'LEWAT_XP_PERATUS', l: 'Kehadiran: XP bila lewat (% daripada XP penuh)', t: 'number', hint: '50 = separuh, 0 = tiada XP' }
     ];
     view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Data & PDPA</h2></div>' +
       '<div class="grid g4">' + tile('users', due.length, 'Alumni tamat tempoh', r.alumni.length + ' alumni keseluruhan') + tile('list', r.permohonanTamat, 'Permohonan lama', 'Diterima / ditolak') + tile('image', r.ssTamat, 'Fail SS lama', 'Dalam Drive') +

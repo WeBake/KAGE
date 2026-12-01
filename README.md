@@ -111,16 +111,18 @@ Logo MLBB, PUBG Mobile dan eFootball (`assets/img/games/`) digunakan sebagai pen
 ## Kehadiran latihan (QR)
 
 Tab **Kehadiran** (admin & superadmin): cipta sesi (tarikh, masa, XP) → **Papar QR** di projektor. Pelajar imbas dengan kamera telefon. Pautan membuka portal, dan selepas log masuk kehadiran direkod automatik. Boleh juga taip kod 6 huruf dalam tab Latihan.
-- Kod bertukar setiap 60 saat, jadi tak boleh dikongsi kepada yang tak hadir.
-- Selepas waktu mula + 15 minit (boleh ubah) dikira **Lewat** (separuh XP).
+- Kod QR sama sepanjang sesi. Daftar hanya diterima pada hari sesi, semasa status Dibuka, sebelum waktu Tamat.
+- Selepas waktu mula + 15 minit (boleh ubah) dikira **Lewat**; XP lewat = 50% (boleh ubah di Data & PDPA).
 - **Senarai** untuk tanda manual: Hadir / Lewat / Cuti / Tidak Hadir.
 - Lencana "Sentiasa Ada" untuk 10 sesi.
+- **Susunan pasukan latihan**: butang **Pasukan** pada sesi menyusun ahli yang hadir sahaja ikut role (MLBB 5 role, PUBG squad 4 dengan seorang IGL, eFootball pasangan 1v1), diseimbangkan ikut XP. Role yang tiada pemain diisi off-role. Susun semula bila ada yang lewat masuk. Pelajar nampak pasukan mereka dalam tab Latihan.
 
 ## Log scrim
 
 Tab **Scrim**: rekod scrim dalaman, scrim luar atau custom tapisan, iaitu skor dan statistik setiap pemain (MLBB: K/D/A & hero; PUBG: kill/mati/assist & senjata; eFootball: gol/bolos/assist & formasi) serta MVP.
 - Jadual **Statistik pemain** (main, win %, KDA, MVP, hero utama) boleh disusun, untuk bantu pilih skuad utama.
-- XP: +2 main, +3 menang, +5 MVP. Lencana "MVP Scrim" untuk 3 kali MVP.
+- **PUBG**: rekod kedudukan squad (#/jumlah pasukan). #1 = **chicken dinner**, dikira menang. Statistik PUBG: kill, damage, revive; metrik utama purata kill.
+- XP: +2 main, +3 menang (chicken dinner untuk PUBG), +5 MVP. Lencana "MVP Scrim" untuk 3 kali MVP.
 - Pelajar nampak prestasi sendiri dan papan KDA divisyen (minimum 3 perlawanan) dalam tab Scrim.
 
 ## Data & PDPA (pembersihan automatik)
