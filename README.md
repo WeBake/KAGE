@@ -116,6 +116,23 @@ Tab **Kehadiran** (admin & superadmin): cipta sesi (tarikh, masa, XP) → **Papa
 - **Senarai** untuk tanda manual: Hadir / Lewat / Cuti / Tidak Hadir.
 - Lencana "Sentiasa Ada" untuk 10 sesi.
 - **Susunan pasukan latihan**: butang **Pasukan** pada sesi menyusun ahli yang hadir sahaja ikut role (MLBB 5 role, PUBG squad 4 dengan seorang IGL, eFootball pasangan 1v1), diseimbangkan ikut XP. Role yang tiada pemain diisi off-role. Susun semula bila ada yang lewat masuk. Pelajar nampak pasukan mereka dalam tab Latihan.
+- Bila kumpulan tetap sudah dibentuk, susunan ikut kumpulan: ahli yang hadir kekal dalam kumpulan sendiri, kumpulan yang kurang orang dapat pemain **pinjam** ikut role kosong, dan baki jadi KAGE CAMPURAN.
+
+## Kumpulan tetap & Skuad Utama
+
+Tab **Pasukan** (admin & superadmin). Klik **Sediakan / kemas kini kumpulan** sekali untuk setiap divisyen. Ini cipta 4 kumpulan tetap (KAGE ALPHA, BETA, CHARLIE, DELTA + nama khas divisyen, contohnya KAGE ALPHA LEGION) dan satu Skuad Utama (contohnya KAGE PRIME LEGION).
+- Saiz maksimum = saiz pasukan game + 1 simpanan: MLBB 6, PUBG 5, eFootball 2. Seorang pemain hanya dalam satu kumpulan.
+- Pengurus lantik **kapten** setiap kumpulan (butang Kapten). Kapten susun ahli kumpulan sendiri dari portal pelajar (tab Pasukan → Panel kapten): ambil pemain bebas, keluarkan ahli. Kapten tak boleh keluarkan diri sendiri.
+- **Skuad Utama** dipilih pengurus sahaja (butang Pilih Skuad Utama), first choice untuk kejohanan besar. Pemain disekat tak boleh dipilih. Dalam tab Pertandingan → Peserta, butang **Tambah Skuad Utama** masukkan semua ahli skuad yang layak sekali gus.
+- **Perlumbaan Skuad Utama**: setiap pemain ada skor prestasi 0–100 = 30% KDA scrim + 20% win rate scrim + 25% kehadiran latihan + 25% XP. Pelajar nampak ranking ni dalam divisyen sendiri, jadi mereka tahu apa perlu dikejar.
+- Nama khas dan nama Skuad Utama boleh ditukar di **Tetapan** (superadmin), kemudian klik Sediakan semula untuk namakan semula.
+
+## Liga dalaman
+
+Scrim latihan mingguan antara kumpulan direkod di tab **Scrim** dengan jenis **Liga dalaman**: pilih Kumpulan A dan B, baris pemain diisi automatik dengan ahli kumpulan.
+- MLBB/eFootball: menang 3 mata, seri 1, kalah 0; mata sama ikut beza skor.
+- PUBG: setiap kumpulan direkod berasingan dengan kedudukan dalam lobi; mata = kedudukan (#1 = 10, #2 = 6, #3 = 5, #4 = 4, #5 = 3, #6 = 2, #7–8 = 1) + 1 mata setiap kill.
+- Jadual liga dikira dari tarikh **Liga musim ini bermula** di Tetapan (kosong = 1 Januari). Pelajar nampak jadual dalam tab Pasukan dan Scrim.
 
 ## Log scrim
 

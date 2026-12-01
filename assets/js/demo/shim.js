@@ -5,7 +5,7 @@
  */
 (function (G) {
   'use strict';
-  var KEY = 'kage_demo_db_v9';
+  var KEY = 'kage_demo_db_v10';
   var db = null;
 
   function load() {

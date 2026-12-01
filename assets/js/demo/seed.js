@@ -101,10 +101,19 @@
     hs('L-W48', 'KG0002', 'Menunggu', 0); hs('L-W48', 'KG0009', 'Menunggu', 0); hs('L-W47', 'KG0005', 'Ditolak', 3);
     hs('L-P48', 'KG0011', 'Menunggu', 0);
 
-    G.upsert_('Pasukan', { TeamID: 'PS-UTAMA', Divisyen: 'MLBB', NamaPasukan: 'KAGE Skuad Utama', Jenis: 'Skuad Utama', Ahli: 'KG0001,KG0002,KG0003,KG0004,KG0010', Catatan: 'Latihan intensif Sabtu 8-10 pagi' });
-    G.upsert_('Pasukan', { TeamID: 'PS-RISING', Divisyen: 'MLBB', NamaPasukan: 'KAGE Rising', Jenis: 'Pasukan Dalaman', Ahli: 'KG0005,KG0006,KG0007,KG0008,KG0009', Catatan: '' });
-    G.upsert_('Pasukan', { TeamID: 'PS-PUBG', Divisyen: 'PUBG', NamaPasukan: 'KAGE Squad PUBG', Jenis: 'Skuad Utama', Ahli: 'KG0011,KG0012,KG0013,KG0014', Catatan: '' });
-    G.upsert_('Pasukan', { TeamID: 'PS-EF', Divisyen: 'EFOOTBALL', NamaPasukan: 'KAGE eFootball', Jenis: 'Pasukan Dalaman', Ahli: 'KG0015,KG0016', Catatan: '' });
+    // Kumpulan tetap + skuad utama (nama ikut tetapan)
+    G.teamsSetup_({}, { u: 'SUPERADMIN', role: 'superadmin' });
+    var T = {};
+    G.rows_('Pasukan').forEach(function (t) { T[t.Divisyen + '|' + t.Kod] = t.TeamID; });
+    function grp(div, code, ids, kap) { G.upsert_('Pasukan', { TeamID: T[div + '|' + code], Ahli: ids.join(','), Kapten: kap || ids[0] }); }
+    grp('MLBB', 'ALPHA', ['KG0001', 'KG0002', 'KG0003', 'KG0004', 'KG0010'], 'KG0001');
+    grp('MLBB', 'BETA', ['KG0005', 'KG0006', 'KG0007', 'KG0008', 'KG0009'], 'KG0009');
+    grp('PUBG', 'ALPHA', ['KG0011', 'KG0012'], 'KG0011');
+    grp('PUBG', 'BETA', ['KG0013', 'KG0014'], 'KG0013');
+    grp('EFOOTBALL', 'ALPHA', ['KG0015'], 'KG0015');
+    grp('EFOOTBALL', 'BETA', ['KG0016'], 'KG0016');
+    G.upsert_('Pasukan', { TeamID: T['MLBB|UTAMA'], Ahli: 'KG0001,KG0002,KG0003,KG0004,KG0010,KG0009' });
+    G.upsert_('Pasukan', { TeamID: T['PUBG|UTAMA'], Ahli: 'KG0011,KG0012,KG0013,KG0014' });
 
     G.upsert_('Sekatan', { SID: 'S-DEMO1', StudentID: 'KG0006', Kategori: 'Akademik (bawah gred D subjek teras)', Sebab: 'Peperiksaan Penggal: Matematik gred E. Sekatan ditarik selepas ujian pemulihan.', TarikhMula: d(-20), TarikhTamat: d(40), Aktif: 'Ya', DitetapkanOleh: 'SUPERADMIN' });
 
@@ -153,7 +162,7 @@
       var A = ['KG0001', 'KG0002', 'KG0003', 'KG0004', 'KG0010'], B = ['KG0005', 'KG0006', 'KG0007', 'KG0008', 'KG0009'];
       var players = A.map(function (id, j) { return { StudentID: id, Pihak: 'A', Hero: heroes[id], K: String(3 + ((i + j) * 3) % 9), D: String(1 + (i + j) % 4), A: String(4 + (j * 2 + i) % 8), MVP: x[1] > x[2] && j === (i % 5) ? 'Ya' : 'Tidak' }; })
         .concat(B.map(function (id, j) { return { StudentID: id, Pihak: 'B', Hero: heroes[id], K: String(2 + ((i + j) * 5) % 8), D: String(2 + (i + j) % 5), A: String(3 + (j + i) % 7), MVP: x[2] > x[1] && j === 1 ? 'Ya' : 'Tidak' }; }));
-      G.saveScrim_({ data: { Tarikh: d(x[0]), Divisyen: 'MLBB', Jenis: 'Scrim dalaman', PasukanA: 'KAGE Skuad Utama', PasukanB: 'KAGE Rising', SkorA: String(x[1]), SkorB: String(x[2]), Catatan: 'BO' + (x[1] + x[2] > 3 ? 5 : 3) }, players: players }, sa2);
+      G.saveScrim_({ data: { Tarikh: d(x[0]), Divisyen: 'MLBB', Jenis: 'Liga dalaman', TeamA: T['MLBB|ALPHA'], TeamB: T['MLBB|BETA'], SkorA: String(x[1]), SkorB: String(x[2]), Catatan: 'BO' + (x[1] + x[2] > 3 ? 5 : 3) }, players: players }, sa2);
     });
 
     G.saveScrim_({ data: { Tarikh: d(-3), Divisyen: 'PUBG', Jenis: 'Scrim luar', PasukanA: 'KAGE Squad PUBG', PasukanB: 'Lobi scrim daerah', Kedudukan: '1', JumlahPasukan: '22', Catatan: 'Erangel, zon akhir Pochinki' },

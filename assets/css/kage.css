@@ -416,6 +416,7 @@ label.f > input:focus, label.f > select:focus, label.f > textarea:focus, .inp:fo
 .lb { width: 100%; border-collapse: collapse; }
 .lb td { padding: 10px 8px; border-bottom: 1px solid var(--line); }
 .lb tr.me td { background: #fff1df; }
+.tbl tr.me td { background: #fff1df; }
 .lb .pos { font-family: var(--font-d); font-size: 24px; width: 46px; color: var(--muted); }
 .lb .xp { font-family: var(--font-d); font-size: 24px; color: var(--ort); text-align: right; }
 

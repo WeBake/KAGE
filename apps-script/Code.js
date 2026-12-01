@@ -21,7 +21,7 @@ var SHEETS = {
   Pelajar: ['StudentID', 'NamaPenuh', 'Divisyen', 'IGN', 'GameID', 'Role', 'RankTertinggi', 'IC', 'Kelas',
     'TelPelajar', 'TelIbuBapa', 'Email', 'Status', 'ConsentIbuBapa', 'TarikhConsent', 'TarikhDaftar', 'Catatan', 'Tingkatan', 'TarikhAlumni'],
   Users: ['Username', 'Role', 'StudentID', 'NamaPaparan', 'Salt', 'Hash', 'MustChange', 'Aktif', 'LastLogin'],
-  Pasukan: ['TeamID', 'Divisyen', 'NamaPasukan', 'Jenis', 'Ahli', 'Catatan'],
+  Pasukan: ['TeamID', 'Divisyen', 'NamaPasukan', 'Jenis', 'Ahli', 'Catatan', 'Kod', 'Kapten'],
   Pertandingan: ['TournID', 'Nama', 'Divisyen', 'Jenis', 'TarikhMula', 'TarikhTutup', 'Lokasi', 'Yuran', 'Hadiah',
     'Pautan', 'Status', 'Keterangan', 'Awam', 'SlotMaks', 'Keputusan', 'Pencapaian', 'MinXP'],
   Penyertaan: ['PID', 'TournID', 'StudentID', 'Pasukan', 'Status', 'Kedudukan', 'Skor', 'Catatan', 'TarikhMohon'],
@@ -35,7 +35,7 @@ var SHEETS = {
   Tetapan: ['Kunci', 'Nilai'],
   Sesi: ['SesiID', 'Tarikh', 'Divisyen', 'Tajuk', 'Mula', 'Tamat', 'Rahsia', 'XP', 'Status', 'DibuatOleh', 'Susunan'],
   Kehadiran: ['KID', 'SesiID', 'StudentID', 'Status', 'Masa', 'Cara', 'Catatan'],
-  Scrim: ['ScrimID', 'Tarikh', 'Divisyen', 'Jenis', 'PasukanA', 'PasukanB', 'SkorA', 'SkorB', 'Catatan', 'DirekodOleh', 'Kedudukan', 'JumlahPasukan'],
+  Scrim: ['ScrimID', 'Tarikh', 'Divisyen', 'Jenis', 'PasukanA', 'PasukanB', 'SkorA', 'SkorB', 'Catatan', 'DirekodOleh', 'Kedudukan', 'JumlahPasukan', 'TeamA', 'TeamB'],
   ScrimStat: ['SSID', 'ScrimID', 'StudentID', 'Pihak', 'Hero', 'K', 'D', 'A', 'MVP'],
   Permohonan: ['AppID', 'Tarikh', 'NamaPenuh', 'Tingkatan', 'Kelas', 'Divisyen', 'IGN', 'GameID', 'Role', 'RankTertinggi',
     'MatchPlayed', 'WinRate', 'HeroUtama', 'TelPelajar', 'TelIbuBapa', 'Email', 'Sebab', 'FileSS', 'Status', 'Catatan', 'StudentID', 'EmelDihantar'],
@@ -107,6 +107,11 @@ var ACTIONS = {
   CHECK_IN: { roles: STU, fn: checkIn_, write: true },
   UPDATE_MY_IGN: { roles: STU, fn: updateMyIGN_, write: true },
   UPDATE_MY_RANK: { roles: STU, fn: updateMyRank_, write: true },
+  CAPTAIN_ADD: { roles: STU, fn: captainAdd_, write: true },
+  CAPTAIN_REMOVE: { roles: STU, fn: captainRemove_, write: true },
+  TEAMS_SETUP: { roles: ADM, fn: teamsSetup_, write: true },
+  TEAM_SET_CAPTAIN: { roles: ADM, fn: teamSetCaptain_, write: true },
+  TEAMS_OVERVIEW: { roles: ADM, fn: teamsOverview_ },
   GET_SETTINGS: { roles: SUP, fn: function () { return settings_(); } },
   FINANCE: { roles: SUP, fn: listFinance_ },
   SAVE_TX: { roles: SUP, fn: saveTx_, write: true },
@@ -627,12 +632,13 @@ function loadCtx_() {
 var DEFAULT_SETTINGS = {
   SUBJEK: 'BM,BI,MT,SN,PI', MARKAH_MIN: '40', PENALTI_SUBJEK: '15', PURATA_MIN: '50', PENALTI_PURATA: '25', BEKU_T5: 'Ya',
   LEWAT_MINIT: '15', LEWAT_XP_PERATUS: '50', YURAN_TAHUNAN: '0',
+  NAMA_KHAS_MLBB: 'LEGION', NAMA_KHAS_PUBG: 'STRIKE', NAMA_KHAS_EFOOTBALL: 'FC', NAMA_SKUAD_UTAMA: 'PRIME', LIGA_MULA: '',
   SIJIL_PENANDATANGAN: 'Ust Wan Muhammad Taufiq', SIJIL_JAWATAN: 'Penasihat Kelab Alagom E-Sports (KAGE)',
   EMEL_TERIMA: 'Assalamualaikum {NAMA},\n\nTahniah! Permohonan anda untuk menyertai KAGE (divisyen {DIVISYEN}) telah DITERIMA.\n\nID ahli anda: {ID}\nPortal ahli: {PORTAL}\n\nKata laluan sementara akan diberikan oleh guru penasihat secara peribadi. Sila tukar kata laluan semasa log masuk pertama.\n\nSelamat datang ke KAGE. Jaga akademik, disiplin dan adab.\n\nGuru Penasihat KAGE',
   EMEL_TOLAK: 'Assalamualaikum {NAMA},\n\nTerima kasih kerana memohon menyertai KAGE (divisyen {DIVISYEN}). Untuk pengambilan kali ini, permohonan anda belum berjaya.\n\nJangan putus asa. Teruskan berlatih, jaga akademik, dan cuba lagi pada pengambilan akan datang.\n\nGuru Penasihat KAGE',
   RETENSI_ALUMNI_BULAN: '12', RETENSI_PERMOHONAN_BULAN: '6', RETENSI_SS_BULAN: '12'
 };
-var TEXT_SETTINGS = { SIJIL_PENANDATANGAN: 80, SIJIL_JAWATAN: 120, EMEL_TERIMA: 1800, EMEL_TOLAK: 1800 };
+var TEXT_SETTINGS = { SIJIL_PENANDATANGAN: 80, SIJIL_JAWATAN: 120, EMEL_TERIMA: 1800, EMEL_TOLAK: 1800, NAMA_KHAS_MLBB: 20, NAMA_KHAS_PUBG: 20, NAMA_KHAS_EFOOTBALL: 20, NAMA_SKUAD_UTAMA: 20 };
 var _settingsCache = null;
 function settings_() {
   if (_settingsCache) return _settingsCache;
@@ -720,7 +726,8 @@ function saveSettings_(b, s) {
       v = v.toUpperCase().split(',').map(function (x) { return x.trim().replace(/[^A-Z0-9]/g, ''); }).filter(String).join(',');
       if (!v) throw new Error('Senarai subjek kosong');
     } else if (k === 'BEKU_T5') v = v === 'Tidak' ? 'Tidak' : 'Ya';
-    else if (TEXT_SETTINGS[k]) { v = v.slice(0, TEXT_SETTINGS[k]); if (!v) throw new Error(k + ' tidak boleh kosong'); }
+    else if (k === 'LIGA_MULA') { if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Tarikh mula liga mesti YYYY-MM-DD'); }
+    else if (TEXT_SETTINGS[k]) { v = v.slice(0, TEXT_SETTINGS[k]); if (!v) throw new Error(k + ' tidak boleh kosong'); if (/^NAMA_/.test(k)) v = v.toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim(); }
     else if (isNaN(Number(v)) || Number(v) < 0) throw new Error(k + ' mesti nombor');
     upsert_('Tetapan', { Kunci: k, Nilai: v });
   });
@@ -746,6 +753,7 @@ function promoteStudents_(b, s) {
       naik++;
     }
   });
+  if (alumni) cleanTeams_();
   audit_(s.u, 'PROMOTE_STUDENTS', naik + ' naik, ' + alumni + ' alumni');
   return { naik: naik, alumni: alumni };
 }
@@ -831,16 +839,33 @@ function dashboard_(b, s) {
     return { Nama: x.Nama || '(dipadam)', TarikhMula: x.TarikhMula || '', Jenis: x.Jenis || '', Lokasi: x.Lokasi || '', Divisyen: x.Divisyen || '', Status: p.Status, Kedudukan: p.Kedudukan, Skor: p.Skor, Pasukan: p.Pasukan, kodSijil: p.Status === 'Selesai' && x.Nama ? certCode_(p.PID) : '' };
   }).sort(function (a, b2) { return a.TarikhMula < b2.TarikhMula ? 1 : -1; });
 
+  var scores = performanceScores_(ctx, stats, me.Divisyen);
+  var liga = leagueTable_(ctx, me.Divisyen);
+  var ligaPos = {};
+  liga.forEach(function (r, i) { ligaPos[r.TeamID] = i + 1; });
+  var inGroup = {};
+  ctx.pasukan.forEach(function (x) { if (x.Jenis === 'Kumpulan' && x.Divisyen === me.Divisyen) String(x.Ahli || '').split(',').forEach(function (id) { if (id) inGroup[id] = x.TeamID; }); });
   var teams = ctx.pasukan.filter(function (x) { return x.Divisyen === me.Divisyen; }).map(function (x) {
     var ids = String(x.Ahli || '').split(',').map(function (v) { return v.trim(); }).filter(String);
     return {
-      NamaPasukan: x.NamaPasukan, Jenis: x.Jenis, Catatan: x.Catatan,
+      TeamID: x.TeamID, NamaPasukan: x.NamaPasukan, Jenis: x.Jenis, Catatan: x.Catatan, Kod: x.Kod, ligaPos: ligaPos[x.TeamID] || 0,
+      saiz: teamCap_(x.Divisyen), sayaKapten: x.Kapten === me.StudentID,
       ahli: ids.map(function (id) {
         var p = byId[id] || {};
-        return { IGN: p.IGN || '?', Role: p.Role || '', RankTertinggi: p.RankTertinggi || '', Divisyen: p.Divisyen || x.Divisyen, foto: foto[id] || '', me: id === me.StudentID };
+        return { IGN: p.IGN || '?', Role: p.Role || '', RankTertinggi: p.RankTertinggi || '', Divisyen: p.Divisyen || x.Divisyen, foto: foto[id] || '', me: id === me.StudentID, kapten: id === x.Kapten, skor: (scores[id] || {}).skor || 0, sid: x.Kapten === me.StudentID ? id : undefined };
       })
     };
-  });
+  }).sort(function (a, b2) { return (a.Jenis === 'Skuad Utama' ? 0 : 1) - (b2.Jenis === 'Skuad Utama' ? 0 : 1) || String(a.NamaPasukan).localeCompare(String(b2.NamaPasukan)); });
+  var amKapten = teams.some(function (t) { return t.sayaKapten && t.Jenis === 'Kumpulan'; });
+  var utama = ctx.pasukan.filter(function (x) { return x.Jenis === 'Skuad Utama' && x.Divisyen === me.Divisyen; })[0];
+  var utamaIds = utama ? String(utama.Ahli || '').split(',') : [];
+  var perlumbaan = Object.keys(scores).map(function (id) {
+    var o = scores[id];
+    return { IGN: o.IGN, Role: o.Role, skor: o.skor, kda: o.kda, winRate: o.winRate, hadir: o.hadir, xp: o.xp, layak: o.layak, utama: utamaIds.indexOf(id) >= 0, me: id === me.StudentID, foto: foto[id] || '', Divisyen: me.Divisyen };
+  }).sort(function (a, b2) { return b2.skor - a.skor; });
+  var bebas = amKapten ? ctx.pelajar.filter(function (p) { return p.Status !== 'Alumni' && p.Divisyen === me.Divisyen && !inGroup[p.StudentID]; })
+    .map(function (p) { var o = scores[p.StudentID] || {}; return { sid: p.StudentID, IGN: p.IGN, Role: p.Role, RankTertinggi: p.RankTertinggi, skor: o.skor || 0, foto: foto[p.StudentID] || '', Divisyen: p.Divisyen }; })
+    .sort(function (a, b2) { return b2.skor - a.skor; }) : [];
 
   var mySubs = {};
   ctx.hantaran.forEach(function (h) { if (h.StudentID === me.StudentID) mySubs[h.LatihanID] = h; });
@@ -864,6 +889,7 @@ function dashboard_(b, s) {
       rank: myRank, divRank: divRank, total: board.length
     },
     kehadiran: myAttendance_(ctx, me), scrim: myScrim_(ctx, me, byId), yuran: myFee_(me),
+    perlumbaan: perlumbaan, liga: liga, pemainBebas: bebas, amKapten: amKapten,
     sijil: { penandatangan: settings_().SIJIL_PENANDATANGAN, jawatan: settings_().SIJIL_JAWATAN },
     eligibility: elig, tournaments: open, history: history, teams: teams, latihan: latihan,
     leaderboard: lb, organisasi: org, levels: LEVELS
@@ -993,8 +1019,22 @@ var ENTITY_RULES = {
     oneOf_(o.Divisyen, DIVS, 'Divisyen');
     var ids = String(o.Ahli || '').split(',').map(function (v) { return v.trim(); }).filter(String);
     var valid = {};
-    ctx.pelajar.forEach(function (p) { valid[p.StudentID] = 1; });
-    ids.forEach(function (id) { if (!valid[id]) throw new Error('ID pelajar tidak sah: ' + id); });
+    ctx.pelajar.forEach(function (p) { valid[p.StudentID] = p; });
+    ids.forEach(function (id) {
+      if (!valid[id]) throw new Error('ID pelajar tidak sah: ' + id);
+      if (valid[id].Divisyen !== o.Divisyen) throw new Error((valid[id].IGN || id) + ' bukan ahli divisyen ' + o.Divisyen);
+    });
+    var cap = teamCap_(o.Divisyen);
+    if (ids.length > cap) throw new Error('Maksimum ' + cap + ' ahli untuk ' + o.Divisyen + ' (' + (cap - 1) + ' + 1 simpanan)');
+    if (o.Jenis === 'Kumpulan') {
+      // seorang pemain hanya dalam satu kumpulan tetap
+      rows_('Pasukan').forEach(function (t) {
+        if (t.TeamID === o.TeamID || t.Jenis !== 'Kumpulan' || t.Divisyen !== o.Divisyen) return;
+        var other = String(t.Ahli || '').split(',');
+        ids.forEach(function (id) { if (other.indexOf(id) >= 0) throw new Error((valid[id].IGN || id) + ' sudah dalam ' + t.NamaPasukan); });
+      });
+    }
+    if (o.Kapten && ids.indexOf(o.Kapten) < 0) o.Kapten = '';
     o.Ahli = ids.join(',');
   },
   Sekatan: function (o, ctx, s) {
@@ -1141,6 +1181,7 @@ function saveStudent_(b, s) {
       upsert_('Users', { Username: u.Username, Aktif: o.Status === 'Alumni' ? 'Tidak' : 'Ya', NamaPaparan: o.IGN || u.NamaPaparan });
       if (o.Status === 'Alumni') revokeSessions_(u.Username);
     });
+    if (o.Status === 'Alumni') cleanTeams_();
   }
   audit_(s.u, created ? 'CREATE_STUDENT' : 'UPDATE_STUDENT', o.StudentID);
   return { StudentID: o.StudentID, created: created };
@@ -1165,10 +1206,7 @@ function deleteStudent_(b, s) {
   deleteWhere_('Pelajar', function (p) { return p.StudentID === id; });
   deleteWhere_('Penyertaan', function (p) { return p.StudentID === id && p.Status !== 'Selesai'; });
   rows_('Penyertaan').forEach(function (p) { if (p.StudentID === id) upsert_('Penyertaan', { PID: p.PID, StudentID: 'DIPADAM' }); });
-  rows_('Pasukan').forEach(function (t) {
-    var ids = String(t.Ahli || '').split(',').filter(function (v) { return v.trim() && v.trim() !== id; });
-    upsert_('Pasukan', { TeamID: t.TeamID, Ahli: ids.join(',') });
-  });
+  cleanTeams_();
   audit_(s.u, 'DELETE_STUDENT', id);
   return { done: true };
 }
@@ -1758,6 +1796,8 @@ function listScrims_(b) {
       });
       return c;
     }),
+    liga: (function () { var ctx = loadCtx_(); var o = {}; DIVS.forEach(function (dv) { o[dv] = leagueTable_(ctx, dv); }); return o; })(),
+    kumpulan: rows_('Pasukan').filter(function (t) { return t.Jenis === 'Kumpulan'; }).map(function (t) { return pick_(t, ['TeamID', 'Divisyen', 'NamaPasukan', 'Ahli', 'Kod']); }),
     pemain: pel.filter(function (p) { return p.Status !== 'Alumni' && agg[p.StudentID]; }).map(function (p) {
       var o = agg[p.StudentID]; o.StudentID = p.StudentID; o.IGN = p.IGN; o.Divisyen = p.Divisyen; o.Role = p.Role; return o;
     })
@@ -1768,11 +1808,23 @@ function saveScrim_(b, s) {
   var d = b.data || {};
   var o = {
     Tarikh: req_(d.Tarikh, 'Tarikh'), Divisyen: oneOf_(d.Divisyen, DIVS, 'Divisyen'),
-    Jenis: oneOf_(d.Jenis || 'Scrim dalaman', ['Scrim dalaman', 'Scrim luar', 'Custom tapisan'], 'Jenis'),
-    PasukanA: req_(d.PasukanA, 'Pasukan A').slice(0, 60), PasukanB: String(d.PasukanB || '').slice(0, 60),
+    Jenis: oneOf_(d.Jenis || 'Scrim dalaman', ['Liga dalaman', 'Scrim dalaman', 'Scrim luar', 'Custom tapisan'], 'Jenis'),
+    PasukanA: String(d.PasukanA || '').slice(0, 60), PasukanB: String(d.PasukanB || '').slice(0, 60),
     SkorA: String(d.SkorA === undefined ? '' : d.SkorA), SkorB: String(d.SkorB === undefined ? '' : d.SkorB), Catatan: String(d.Catatan || '').slice(0, 300),
-    Kedudukan: String(d.Kedudukan || ''), JumlahPasukan: String(d.JumlahPasukan || '')
+    Kedudukan: String(d.Kedudukan || ''), JumlahPasukan: String(d.JumlahPasukan || ''),
+    TeamA: '', TeamB: ''
   };
+  if (o.Jenis === 'Liga dalaman') {
+    var grp = {};
+    rows_('Pasukan').forEach(function (t) { if (t.Jenis === 'Kumpulan' && t.Divisyen === o.Divisyen) grp[t.TeamID] = t; });
+    if (!grp[d.TeamA]) throw new Error('Pilih kumpulan A untuk liga dalaman');
+    o.TeamA = d.TeamA; o.PasukanA = grp[d.TeamA].NamaPasukan;
+    if (o.Divisyen !== 'PUBG') {
+      if (!grp[d.TeamB] || d.TeamB === d.TeamA) throw new Error('Pilih kumpulan B yang berbeza');
+      o.TeamB = d.TeamB; o.PasukanB = grp[d.TeamB].NamaPasukan;
+    }
+  }
+  if (!o.PasukanA) throw new Error('Pasukan A wajib diisi');
   if (o.Divisyen === 'PUBG') {
     if (!/^\d{1,3}$/.test(o.Kedudukan) || Number(o.Kedudukan) < 1) throw new Error('Kedudukan PUBG wajib (1 = chicken dinner)');
     if (o.JumlahPasukan && (!/^\d{1,3}$/.test(o.JumlahPasukan) || Number(o.JumlahPasukan) < Number(o.Kedudukan))) throw new Error('Jumlah pasukan tidak sah');
@@ -1980,7 +2032,11 @@ function sessionTeams_(b, s) {
   var divs = x.Divisyen === 'SEMUA' ? DIVS : [x.Divisyen];
   var out = { dijana: now_(), oleh: s.u, pasukan: [], lebihan: [] };
   divs.forEach(function (dv) {
-    var r = buildTeams_(present.filter(function (p) { return p.Divisyen === dv; }), dv);
+    var groups = ctx.pasukan.filter(function (t) { return t.Jenis === 'Kumpulan' && t.Divisyen === dv && t.Ahli; });
+    var mode = b.mode === 'rawak' || dv === 'EFOOTBALL' || !groups.length ? 'rawak' : 'kumpulan';
+    var r = mode === 'kumpulan' ? buildFromGroups_(present.filter(function (p) { return p.Divisyen === dv; }), groups, dv) : buildTeams_(present.filter(function (p) { return p.Divisyen === dv; }), dv);
+    out.mod = out.mod || {}; out.mod[dv] = mode;
+    out.mode = Object.keys(out.mod).some(function (k) { return out.mod[k] === 'kumpulan'; }) ? 'kumpulan' : 'rawak';
     r.pasukan.forEach(function (tm) { tm.Divisyen = dv; if (divs.length > 1) tm.nama = tm.nama + ' (' + dv + ')'; out.pasukan.push(tm); });
     r.lebihan.forEach(function (m) { m.Divisyen = dv; out.lebihan.push(m); });
   });
@@ -2169,4 +2225,213 @@ function verifyCert_(b) {
   if (!hit) return { sah: false };
   var t = tours[hit.TournID] || {};
   return { sah: true, kod: kod, nama: maskName_(pel[hit.StudentID].NamaPenuh), pertandingan: t.Nama || '', tarikh: t.TarikhMula || '', divisyen: t.Divisyen || '', kedudukan: hit.Kedudukan || 'Penyertaan' };
+}
+
+/* ============================== KUMPULAN TETAP, SKUAD UTAMA & LIGA ==============================
+ * Setiap divisyen: 4 kumpulan tetap (KAGE ALPHA/BETA/CHARLIE/DELTA + nama khas game) disusun
+ * oleh kapten masing-masing, dan satu Skuad Utama (saiz game + 1) yang disusun pengurus
+ * berdasarkan Skor Prestasi. Liga dalaman dikira daripada scrim berjenis "Liga dalaman". */
+var GROUP_CODES = ['ALPHA', 'BETA', 'CHARLIE', 'DELTA'];
+
+function teamCap_(div) { return ((TEAM_CFG[div] || TEAM_CFG.MLBB).size) + 1; }
+function groupName_(code, div) { return 'KAGE ' + code + ' ' + (settings_()['NAMA_KHAS_' + div] || div); }
+function mainSquadName_(div) { return 'KAGE ' + (settings_().NAMA_SKUAD_UTAMA || 'PRIME') + ' ' + (settings_()['NAMA_KHAS_' + div] || div); }
+
+function teamsSetup_(b, s) {
+  var divs = b.divisyen ? [oneOf_(b.divisyen, DIVS, 'Divisyen')] : DIVS;
+  var all = rows_('Pasukan'), made = 0, renamed = 0;
+  divs.forEach(function (dv) {
+    GROUP_CODES.forEach(function (code) {
+      var t = all.filter(function (x) { return x.Divisyen === dv && x.Jenis === 'Kumpulan' && x.Kod === code; })[0];
+      var nm = groupName_(code, dv);
+      if (!t) { upsert_('Pasukan', { TeamID: newId_('PS'), Divisyen: dv, NamaPasukan: nm, Jenis: 'Kumpulan', Ahli: '', Catatan: '', Kod: code, Kapten: '' }); made++; }
+      else if (t.NamaPasukan !== nm) { upsert_('Pasukan', { TeamID: t.TeamID, NamaPasukan: nm }); renamed++; }
+    });
+    var u = all.filter(function (x) { return x.Divisyen === dv && x.Jenis === 'Skuad Utama'; })[0];
+    var un = mainSquadName_(dv);
+    if (!u) { upsert_('Pasukan', { TeamID: newId_('PS'), Divisyen: dv, NamaPasukan: un, Jenis: 'Skuad Utama', Ahli: '', Catatan: 'First choice untuk kejohanan besar', Kod: 'UTAMA', Kapten: '' }); made++; }
+    else if (u.NamaPasukan !== un) { upsert_('Pasukan', { TeamID: u.TeamID, NamaPasukan: un, Kod: 'UTAMA' }); renamed++; }
+  });
+  audit_(s.u, 'TEAMS_SETUP', divs.join(',') + ' +' + made + ' ~' + renamed);
+  return { dicipta: made, dinamaSemula: renamed };
+}
+
+function teamSetCaptain_(b, s) {
+  var t = rows_('Pasukan').filter(function (x) { return x.TeamID === String(b.teamId); })[0];
+  if (!t) throw new Error('Pasukan tidak dijumpai');
+  var id = String(b.studentId || '');
+  if (id && String(t.Ahli || '').split(',').indexOf(id) < 0) throw new Error('Kapten mesti ahli pasukan ini');
+  upsert_('Pasukan', { TeamID: t.TeamID, Kapten: id });
+  audit_(s.u, 'SET_CAPTAIN', t.NamaPasukan + ' -> ' + (id || '(tiada)'));
+  return { done: true };
+}
+
+function captainTeam_(s) {
+  var t = rows_('Pasukan').filter(function (x) { return x.Jenis === 'Kumpulan' && x.Kapten === s.sid; })[0];
+  if (!t) throw new Error('Anda bukan kapten mana-mana kumpulan');
+  return t;
+}
+
+function captainAdd_(b, s) {
+  var t = captainTeam_(s);
+  var id = String(b.studentId || '');
+  var p = rows_('Pelajar').filter(function (x) { return x.StudentID === id; })[0];
+  if (!p || p.Status === 'Alumni' || p.Divisyen !== t.Divisyen) throw new Error('Pemain tidak sah untuk kumpulan ini');
+  var ids = String(t.Ahli || '').split(',').filter(String);
+  if (ids.indexOf(id) >= 0) throw new Error('Sudah dalam pasukan');
+  if (ids.length >= teamCap_(t.Divisyen)) throw new Error('Pasukan penuh (' + teamCap_(t.Divisyen) + ' ahli)');
+  var other = rows_('Pasukan').filter(function (x) { return x.Jenis === 'Kumpulan' && x.Divisyen === t.Divisyen && String(x.Ahli || '').split(',').indexOf(id) >= 0; })[0];
+  if (other) throw new Error((p.IGN || id) + ' sudah dalam ' + other.NamaPasukan);
+  ids.push(id);
+  upsert_('Pasukan', { TeamID: t.TeamID, Ahli: ids.join(',') });
+  audit_(s.u, 'CAPTAIN_ADD', t.NamaPasukan + ' + ' + (p.IGN || id));
+  return { done: true };
+}
+
+function captainRemove_(b, s) {
+  var t = captainTeam_(s);
+  var id = String(b.studentId || '');
+  if (id === s.sid) throw new Error('Kapten tidak boleh keluarkan diri sendiri. Hubungi pengurus.');
+  var ids = String(t.Ahli || '').split(',').filter(String);
+  if (ids.indexOf(id) < 0) throw new Error('Bukan ahli pasukan');
+  upsert_('Pasukan', { TeamID: t.TeamID, Ahli: ids.filter(function (x) { return x !== id; }).join(',') });
+  audit_(s.u, 'CAPTAIN_REMOVE', t.NamaPasukan + ' - ' + id);
+  return { done: true };
+}
+
+/** Skor Prestasi (0-100) untuk perlumbaan Skuad Utama:
+ *  30% prestasi scrim (KDA / purata kill), 20% win rate scrim, 25% kehadiran latihan, 25% XP relatif. */
+function performanceScores_(ctx, stats, div) {
+  var pel = ctx.pelajar.filter(function (p) { return p.Status !== 'Alumni' && p.Divisyen === div; });
+  var agg = scrimAgg_(ctx.scrim, ctx.scrimStat);
+  var maxXP = 1;
+  pel.forEach(function (p) { maxXP = Math.max(maxXP, (stats[p.StudentID] || { xp: 0 }).xp); });
+  var t = today_();
+  var sesi = ctx.sesi.filter(function (x) { return (x.Divisyen === 'SEMUA' || x.Divisyen === div) && (x.Tarikh < t || x.Status === 'Ditutup'); });
+  var out = {};
+  pel.forEach(function (p) {
+    var a = agg[p.StudentID], xp = (stats[p.StudentID] || { xp: 0 }).xp;
+    var hadir = 0;
+    sesi.forEach(function (x) { if (ctx.kehadiran.some(function (k) { return k.SesiID === x.SesiID && k.StudentID === p.StudentID && (k.Status === 'Hadir' || k.Status === 'Lewat'); })) hadir++; });
+    var hadirPct = sesi.length ? hadir / sesi.length : 0;
+    var perf = a ? Math.min(1, a.kda / (div === 'PUBG' ? 5 : 5)) : 0;
+    var win = a ? a.winRate / 100 : 0;
+    var skor = Math.round(100 * (0.30 * perf + 0.20 * win + 0.25 * hadirPct + 0.25 * (xp / maxXP)));
+    out[p.StudentID] = {
+      IGN: p.IGN, Role: p.Role, skor: skor, kda: a ? a.kda : 0, winRate: a ? a.winRate : 0, main: a ? a.main : 0,
+      hadir: Math.round(hadirPct * 100), xp: xp, layak: eligibility_(p, ctx.sekatan).eligible
+    };
+  });
+  return out;
+}
+
+var PUBG_POINTS = { 1: 10, 2: 6, 3: 5, 4: 4, 5: 3, 6: 2, 7: 1, 8: 1 };
+/** Jadual liga dalaman. MLBB/eFootball: menang 3, seri 1, kalah 0. PUBG: mata kedudukan + 1 mata setiap kill. */
+function leagueTable_(ctx, div) {
+  var mula = settings_().LIGA_MULA || (fmt_(new Date(), 'yyyy') + '-01-01');
+  var groups = ctx.pasukan.filter(function (t) { return t.Jenis === 'Kumpulan' && t.Divisyen === div; });
+  var tb = {};
+  groups.forEach(function (g) { tb[g.TeamID] = { TeamID: g.TeamID, NamaPasukan: g.NamaPasukan, Kod: g.Kod, main: 0, menang: 0, seri: 0, kalah: 0, untuk: 0, lawan: 0, kill: 0, chicken: 0, mata: 0 }; });
+  ctx.scrim.filter(function (x) { return x.Jenis === 'Liga dalaman' && x.Divisyen === div && x.Tarikh >= mula; }).forEach(function (x) {
+    if (div === 'PUBG') {
+      var r = tb[x.TeamA]; if (!r) return;
+      var kills = ctx.scrimStat.filter(function (q) { return q.ScrimID === x.ScrimID; }).reduce(function (a, q) { return a + (Number(q.K) || 0); }, 0);
+      r.main++; r.kill += kills; if (Number(x.Kedudukan) === 1) { r.chicken++; r.menang++; }
+      r.mata += (PUBG_POINTS[Number(x.Kedudukan)] || 0) + kills;
+      return;
+    }
+    var A = tb[x.TeamA], B = tb[x.TeamB];
+    if (!A || !B) return;
+    var a = Number(x.SkorA) || 0, b = Number(x.SkorB) || 0;
+    A.main++; B.main++; A.untuk += a; A.lawan += b; B.untuk += b; B.lawan += a;
+    if (a > b) { A.menang++; B.kalah++; A.mata += 3; }
+    else if (b > a) { B.menang++; A.kalah++; B.mata += 3; }
+    else { A.seri++; B.seri++; A.mata++; B.mata++; }
+  });
+  return Object.keys(tb).map(function (k) { var r = tb[k]; r.beza = r.untuk - r.lawan; return r; })
+    .sort(function (a, b) { return b.mata - a.mata || b.beza - a.beza || b.kill - a.kill || String(a.Kod).localeCompare(String(b.Kod)); });
+}
+
+function teamsOverview_(b) {
+  var ctx = loadCtx_();
+  var stats = computeStats_(ctx);
+  var out = {};
+  DIVS.forEach(function (dv) {
+    var sc = performanceScores_(ctx, stats, dv);
+    out[dv] = {
+      cap: teamCap_(dv),
+      calon: Object.keys(sc).map(function (id) { var o = sc[id]; o.StudentID = id; return o; }).sort(function (a, c) { return c.skor - a.skor; }),
+      liga: leagueTable_(ctx, dv)
+    };
+  });
+  return out;
+}
+
+/** Susunan latihan berasaskan kumpulan tetap: ahli hadir kekal dalam kumpulan sendiri;
+ *  kumpulan yang kurang orang dipinjamkan pemain hadir lain ikut role yang diperlukan. */
+function buildFromGroups_(present, groups, div) {
+  var cfg = TEAM_CFG[div] || TEAM_CFG.MLBB, size = cfg.size;
+  var byId = {};
+  present.forEach(function (p) { byId[p.StudentID] = p; });
+  var used = {}, teams = [];
+  groups.forEach(function (g) {
+    var mine = String(g.Ahli || '').split(',').filter(function (id) { return byId[id]; }).map(function (id) { return byId[id]; });
+    if (mine.length < Math.max(2, size - 2)) return; // terlalu sikit, jadi pemain pinjaman
+    var tm = { nama: g.NamaPasukan, TeamID: g.TeamID, ahli: [], slot: {} };
+    var sr = cfg.wajib ? cfg.roles.slice(0, cfg.wajib) : cfg.roles;
+    mine.sort(function (a, b) { return b.xp - a.xp; });
+    var rest = [];
+    // pusingan 1: role utama masing-masing
+    mine.forEach(function (p) {
+      if (sr.indexOf(p.Role) >= 0 && !tm.slot[p.Role]) {
+        tm.slot[p.Role] = 1;
+        var m = mem_(p, p.Role); m.kapten = g.Kapten === p.StudentID; tm.ahli.push(m); used[p.StudentID] = 1;
+      } else rest.push(p);
+    });
+    // pusingan 2: role berganda isi role yang kosong (off-role), selebihnya simpanan
+    rest.forEach(function (p) {
+      if (tm.ahli.length >= size + 1) return;
+      var miss = sr.filter(function (r) { return !tm.slot[r]; });
+      var slot = tm.ahli.length >= size ? 'Simpanan' : (miss[0] || p.Role || 'Bebas');
+      if (miss[0] && slot === miss[0]) tm.slot[slot] = 1;
+      var m = mem_(p, slot); m.kapten = g.Kapten === p.StudentID; tm.ahli.push(m); used[p.StudentID] = 1;
+    });
+    teams.push(tm);
+  });
+  var slotRoles = cfg.wajib ? cfg.roles.slice(0, cfg.wajib) : cfg.roles;
+  var pool = present.filter(function (p) { return !used[p.StudentID]; }).sort(function (a, b) { return b.xp - a.xp; });
+  // isi kumpulan yang kurang orang dengan pemain pinjaman (role diperlukan dahulu)
+  var guard = 0;
+  while (pool.length && guard++ < 200) {
+    var need = teams.filter(function (t) { return t.ahli.length < size; });
+    if (!need.length) break;
+    need.sort(function (a, b) { return a.ahli.length - b.ahli.length || teamXP_(a) - teamXP_(b); });
+    var tm = need[0];
+    var miss = slotRoles.filter(function (r) { return !tm.slot[r]; });
+    var idx = pool.findIndex(function (p) { return miss.indexOf(p.Role) >= 0; });
+    if (idx < 0) idx = 0;
+    var p = pool.splice(idx, 1)[0];
+    var slot = miss.indexOf(p.Role) >= 0 ? p.Role : (miss[0] || p.Role || 'Bebas');
+    tm.slot[slot] = 1;
+    var m = mem_(p, slot); m.pinjam = true;
+    tm.ahli.push(m);
+  }
+  var extra = { pasukan: [], lebihan: [] };
+  if (pool.length >= Math.max(2, size - 2)) extra = buildTeams_(pool, div);
+  else extra.lebihan = pool.map(function (p) { return mem_(p, 'Menunggu giliran'); });
+  teams.forEach(function (t) { t.kosong = slotRoles.filter(function (r) { return !t.slot[r]; }); t.xp = teamXP_(t); delete t.slot; });
+  extra.pasukan.forEach(function (t) { t.nama = 'KAGE CAMPURAN' + (extra.pasukan.length > 1 ? ' ' + t.nama.replace('KAGE ', '') : ''); });
+  return { pasukan: teams.concat(extra.pasukan), lebihan: extra.lebihan };
+}
+
+/** Buang ahli yang sudah tiada / alumni daripada semua pasukan; kosongkan kapten yang tiada. */
+function cleanTeams_() {
+  var active = {};
+  rows_('Pelajar').forEach(function (p) { if (p.Status !== 'Alumni') active[p.StudentID] = 1; });
+  rows_('Pasukan').forEach(function (t) {
+    var ids = String(t.Ahli || '').split(',').filter(String);
+    var keep = ids.filter(function (id) { return active[id]; });
+    var kap = keep.indexOf(t.Kapten) >= 0 ? t.Kapten : '';
+    if (keep.length !== ids.length || kap !== t.Kapten) upsert_('Pasukan', { TeamID: t.TeamID, Ahli: keep.join(','), Kapten: kap });
+  });
 }

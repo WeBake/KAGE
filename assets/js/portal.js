@@ -218,7 +218,7 @@
         '<div class="row between"><h3 style="margin:0">' + esc(t.nama) + '</h3>' + (mine ? '<span class="chip or">Pasukan anda</span>' : (t.xp !== undefined ? '<span class="small muted">' + esc(t.xp) + ' XP</span>' : '')) + '</div>' +
         (t.kosong && t.kosong.length ? '<div class="small" style="color:var(--red)">Role kosong: ' + esc(t.kosong.join(', ')) + '</div>' : '') +
         t.ahli.map(function (a) {
-          return '<div class="member' + (a.saya ? ' me' : '') + '"><b>' + esc(a.IGN) + '</b><span class="row" style="gap:6px"><span class="chip' + (a.offRole ? ' or' : '') + '">' + esc(a.Slot) + '</span>' + (a.offRole ? '<span class="small muted" title="Role asal">(' + esc(a.RoleAsal) + ')</span>' : '') + '</span></div>';
+          return '<div class="member' + (a.saya ? ' me' : '') + '"><span><b>' + esc(a.IGN) + '</b>' + (a.kapten ? ' <span class="chip gold" style="padding:1px 7px;font-size:10px">KAPTEN</span>' : '') + (a.pinjam ? ' <span class="chip cyan" style="padding:1px 7px;font-size:10px" title="Dipinjam dari kumpulan lain kerana kumpulan ini kurang orang">PINJAM</span>' : '') + '</span><span class="row" style="gap:6px"><span class="chip' + (a.offRole ? ' or' : '') + '">' + esc(a.Slot) + '</span>' + (a.offRole ? '<span class="small muted" title="Role asal">(' + esc(a.RoleAsal) + ')</span>' : '') + '</span></div>';
         }).join('') + '</div></div>';
     }).join('') + '</div>' + (su.lebihan && su.lebihan.length ? '<p class="small muted">Menunggu giliran: ' + su.lebihan.map(function (a) { return esc(a.IGN); }).join(', ') + '</p>' : '');
   }
@@ -653,18 +653,92 @@
       }).join('') + '</div>' : '<div class="empty">Belum ada rekod. Pertandingan pertama anda sedang menunggu.</div>');
   }
 
+  var KAP = '<span class="chip gold" title="Kapten" style="padding:1px 7px;font-size:11px">KAPTEN</span>';
+  function ligaTable(liga, div, myTeam) {
+    if (!liga || !liga.length) return '<div class="empty">Kumpulan untuk divisyen ini belum disediakan.</div>';
+    var pubg = div === 'PUBG';
+    return '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Kumpulan</th><th>Main</th>' + (pubg ? '<th>Chicken</th><th>Kill</th>' : '<th>M</th><th>S</th><th>K</th><th>Beza</th>') + '<th>Mata</th></tr></thead><tbody>' + liga.map(function (r, i) {
+      return '<tr class="' + (r.TeamID === myTeam ? 'me' : '') + '"><td><b>' + (i + 1) + '</b></td><td><b>' + esc(r.NamaPasukan) + '</b></td><td>' + esc(r.main) + '</td>' +
+        (pubg ? '<td>' + esc(r.chicken) + '</td><td>' + esc(r.kill) + '</td>' : '<td>' + esc(r.menang) + '</td><td>' + esc(r.seri) + '</td><td>' + esc(r.kalah) + '</td><td>' + (r.beza > 0 ? '+' : '') + esc(r.beza) + '</td>') +
+        '<td><b style="color:var(--ort)">' + esc(r.mata) + '</b></td></tr>';
+    }).join('') + '</tbody></table></div><p class="small muted">' + (pubg ? 'Mata: kedudukan (#1 = 10, #2 = 6, #3 = 5, #4 = 4, #5 = 3, #6 = 2, #7–8 = 1) + 1 mata setiap kill.' : 'Menang 3 mata, seri 1, kalah 0. Mata sama: ikut beza ' + (div === 'EFOOTBALL' ? 'gol' : 'skor') + '.') + ' Dikira daripada scrim latihan mingguan berjenis Liga dalaman.</p>';
+  }
+
   function sPasukan() {
-    var d = ST.d;
-    if (!d.teams.length) return '<div class="empty">Pasukan untuk divisyen ' + esc(gameName(d.me.Divisyen)) + ' belum dibentuk.</div>';
-    return '<div class="sec-title" style="margin-top:0"><h2>Grouping ' + esc(gameName(d.me.Divisyen)) + '</h2></div><div class="grid g2">' + d.teams.map(function (t) {
-      var mine = t.ahli.some(function (a) { return a.me; });
-      return '<div class="card team' + (mine ? ' glow' : '') + '">' + gwm(t.ahli[0] ? t.ahli[0].Divisyen : ST.d.me.Divisyen, 'wm-side') + '<div class="side">' + esc(t.Jenis || 'PASUKAN') + '</div><div class="body">' +
-        '<div class="row between"><h3 style="margin:0">' + esc(t.NamaPasukan) + '</h3>' + (mine ? '<span class="chip or">Pasukan anda</span>' : '') + '</div>' +
-        (t.Catatan ? '<div class="small muted">' + esc(t.Catatan) + '</div>' : '') +
-        '<div style="margin-top:8px">' + t.ahli.map(function (a) {
-          return '<div class="member' + (a.me ? ' me' : '') + '"><div class="row" style="flex-wrap:nowrap">' + avatar(a.Divisyen, a.IGN, a.foto, 40) + '<div><b>' + esc(a.IGN) + '</b><div class="small muted">' + esc(a.RankTertinggi) + '</div></div></div><span class="chip">' + esc(a.Role || '—') + '</span></div>';
-        }).join('') + '</div></div></div>';
-    }).join('') + '</div>';
+    var d = ST.d, div = d.me.Divisyen, L = sl(div);
+    var utama = d.teams.filter(function (t) { return t.Jenis === 'Skuad Utama'; })[0];
+    var groups = d.teams.filter(function (t) { return t.Jenis === 'Kumpulan'; });
+    var lain = d.teams.filter(function (t) { return t.Jenis !== 'Kumpulan' && t.Jenis !== 'Skuad Utama'; });
+    var mine = groups.filter(function (t) { return t.ahli.some(function (a) { return a.me; }); })[0];
+    var race = d.perlumbaan || [], myPos = -1;
+    race.forEach(function (r, i) { if (r.me) myPos = i; });
+    var meR = race[myPos] || { skor: 0 };
+    var inUtama = !!(utama && utama.ahli.some(function (a) { return a.me; }));
+    var cap = (groups[0] || utama || {}).saiz || '';
+    if (!groups.length && !utama && !lain.length) return '<div class="empty">Kumpulan untuk divisyen ' + esc(gameName(div)) + ' belum dibentuk. Pengurus akan sediakan tidak lama lagi.</div>';
+
+    var h = '<div class="grid g3">' +
+      tile('users', mine ? mine.NamaPasukan.replace(/^KAGE /, '') : '—', 'Kumpulan saya', mine ? (mine.ligaPos ? 'Kedudukan liga #' + mine.ligaPos + ' daripada ' + groups.length : 'Liga belum bermula') : 'Belum ada kumpulan. Kapten akan pilih pemain bebas.') +
+      tile('star', inUtama ? 'YA' : (myPos >= 0 ? '#' + (myPos + 1) : '—'), 'Skuad Utama', inUtama ? 'Anda first choice untuk kejohanan besar' : 'Kedudukan anda dalam perlumbaan') +
+      tile('target', meR.skor, 'Skor prestasi', 'Daripada 100. Naikkan untuk masuk Skuad Utama') + '</div>';
+
+    // Skuad Utama
+    h += '<div class="sec-title"><h2>Skuad Utama <small>' + (utama ? esc(utama.NamaPasukan) + ' · ' + utama.ahli.length + '/' + esc(utama.saiz) : 'belum dibentuk') + '</small></h2></div>';
+    h += utama && utama.ahli.length ? '<div class="card team' + (inUtama ? ' glow' : '') + '" style="overflow:hidden">' + gwm(div, 'wm-side') + '<div class="side">UTAMA</div><div class="body">' +
+      '<div class="row between"><h3 style="margin:0">' + esc(utama.NamaPasukan) + '</h3>' + (inUtama ? '<span class="chip or">Anda dalam skuad</span>' : '') + '</div>' +
+      '<div class="small muted">Dipilih pengurus daripada perlumbaan di bawah. First choice untuk kejohanan besar.</div><div class="grid g2" style="gap:0 18px;margin-top:6px">' +
+      utama.ahli.map(function (a) {
+        return '<div class="member' + (a.me ? ' me' : '') + '"><div class="row" style="flex-wrap:nowrap">' + avatar(a.Divisyen, a.IGN, a.foto, 40) + '<div><b>' + esc(a.IGN) + '</b><div class="small muted">' + esc(a.RankTertinggi) + '</div></div></div><span class="chip">' + esc(a.Role || '—') + '</span></div>';
+      }).join('') + '</div></div></div>'
+      : '<div class="empty">Pengurus belum pilih Skuad Utama. Kumpul skor prestasi sekarang.</div>';
+
+    // Perlumbaan
+    var shown = race.slice(0, 15);
+    if (myPos >= 15) shown.push(race[myPos]);
+    h += '<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Perlumbaan Skuad Utama</h3><p class="small muted" style="margin-top:-6px">Skor prestasi 0–100: 30% ' + esc(L.metric) + ' scrim, 20% win rate scrim, 25% kehadiran latihan, 25% XP. Pengurus guna ranking ni untuk pilih ' + esc(cap) + ' pemain Skuad Utama. Pemain yang disekat tidak boleh dipilih.</p>' +
+      (shown.length ? '<table class="lb"><tbody>' + shown.map(function (r) {
+        var i = race.indexOf(r);
+        return '<tr class="' + (r.me ? 'me' : '') + '"><td class="pos">' + (i + 1) + '</td><td><div class="row" style="flex-wrap:nowrap">' + avatar(r.Divisyen, r.IGN, r.foto, 34) + '<div><b>' + esc(r.IGN) + '</b> ' + (r.utama ? '<span class="chip or" style="font-size:10px">UTAMA</span>' : '') + (r.layak ? '' : '<span class="chip red" style="font-size:10px">Disekat</span>') +
+          '<div class="small muted">' + esc(r.Role || '') + ' · ' + esc(L.metric) + ' ' + esc(r.kda) + ' · win ' + esc(r.winRate) + '% · hadir ' + esc(r.hadir) + '% · ' + esc(r.xp) + ' XP</div></div></div></td><td class="xp">' + esc(r.skor) + '</td></tr>';
+      }).join('') + '</tbody></table>' : '<div class="empty">Belum ada data.</div>') + '</div>' +
+      '<div class="card"><h3>Liga dalaman</h3>' + ligaTable(d.liga, div, mine ? mine.TeamID : '') + '</div></div>';
+
+    // Kumpulan
+    var filled = groups.filter(function (t) { return t.ahli.length || t.sayaKapten; });
+    h += '<div class="sec-title"><h2>Kumpulan ' + esc(gameName(div)) + ' <small>Maksimum ' + esc(cap) + ' ahli setiap kumpulan · kapten susun ahli</small></h2></div>';
+    h += filled.length ? '<div class="grid g2">' + filled.map(function (t) {
+      var mn = t.ahli.some(function (a) { return a.me; });
+      return '<div class="card team' + (mn ? ' glow' : '') + '" style="overflow:hidden">' + gwm(div, 'wm-side') + '<div class="side">' + esc(t.Kod || 'KUMPULAN') + '</div><div class="body">' +
+        '<div class="row between"><h3 style="margin:0">' + esc(t.NamaPasukan) + '</h3><span class="row" style="gap:6px">' + (t.ligaPos ? '<span class="chip">Liga #' + esc(t.ligaPos) + '</span>' : '') + (mn ? '<span class="chip or">Kumpulan anda</span>' : '') + '</span></div>' +
+        '<div class="small muted">' + t.ahli.length + '/' + esc(t.saiz) + ' ahli' + (t.Catatan ? ' · ' + esc(t.Catatan) : '') + '</div>' +
+        t.ahli.map(function (a) {
+          return '<div class="member' + (a.me ? ' me' : '') + '"><div class="row" style="flex-wrap:nowrap">' + avatar(a.Divisyen, a.IGN, a.foto, 40) + '<div><b>' + esc(a.IGN) + '</b> ' + (a.kapten ? KAP : '') + '<div class="small muted">' + esc(a.RankTertinggi) + ' · skor ' + esc(a.skor) + '</div></div></div>' +
+            '<span class="row" style="gap:6px;flex-wrap:nowrap"><span class="chip">' + esc(a.Role || '—') + '</span>' + (t.sayaKapten && a.sid && !a.me ? '<button class="btn dark xs" data-kremove="' + esc(a.sid) + '" title="Keluarkan dari kumpulan">' + ic('trash') + '</button>' : '') + '</span></div>';
+        }).join('') + '</div></div>';
+    }).join('') + '</div>' : '<div class="empty">Belum ada ahli dalam mana-mana kumpulan.</div>';
+
+    // Panel kapten
+    if (d.amKapten) {
+      var myT = groups.filter(function (t) { return t.sayaKapten; })[0];
+      var full = myT.ahli.length >= myT.saiz;
+      var bebas = d.pemainBebas || [];
+      h += '<div class="card" style="margin-top:16px;border-color:var(--or)"><h3>' + ic('flag') + ' Panel kapten · ' + esc(myT.NamaPasukan) + '</h3>' +
+        '<p class="small muted" style="margin-top:-6px">Anda yang susun ahli kumpulan sendiri, maksimum ' + esc(myT.saiz) + ' orang (termasuk seorang simpanan). Pilih pemain bebas di bawah, disusun ikut skor prestasi. Cuba lengkapkan semua role. Untuk tukar kapten, hubungi pengurus.</p>' +
+        (full ? '<div class="note small">Kumpulan sudah penuh. Keluarkan seorang ahli dahulu untuk tambah pemain lain.</div>' : '') +
+        (bebas.length ? bebas.map(function (b) {
+          return '<div class="member"><div class="row" style="flex-wrap:nowrap">' + avatar(b.Divisyen, b.IGN, b.foto, 36) + '<div><b>' + esc(b.IGN) + '</b><div class="small muted">' + esc(b.Role || '—') + ' · ' + esc(b.RankTertinggi || '') + ' · skor ' + esc(b.skor) + '</div></div></div>' +
+            '<button class="btn xs" data-kadd="' + esc(b.sid) + '"' + (full ? ' disabled' : '') + '>' + ic('plus') + ' Ambil</button></div>';
+        }).join('') : '<div class="empty">Tiada pemain bebas. Semua ahli divisyen sudah ada kumpulan.</div>') + '</div>';
+    }
+
+    if (lain.length) {
+      h += '<div class="sec-title"><h2>Pasukan lain</h2></div><div class="grid g2">' + lain.map(function (t) {
+        var mn = t.ahli.some(function (a) { return a.me; });
+        return '<div class="card team' + (mn ? ' glow' : '') + '">' + gwm(div, 'wm-side') + '<div class="side">' + esc(t.Jenis || 'PASUKAN') + '</div><div class="body"><h3 style="margin:0">' + esc(t.NamaPasukan) + '</h3>' + (t.Catatan ? '<div class="small muted">' + esc(t.Catatan) + '</div>' : '') +
+          t.ahli.map(function (a) { return '<div class="member' + (a.me ? ' me' : '') + '"><b>' + esc(a.IGN) + '</b><span class="chip">' + esc(a.Role || '—') + '</span></div>'; }).join('') + '</div></div>';
+      }).join('') + '</div>';
+    }
+    return h;
   }
 
   function sScrim() {
@@ -686,7 +760,9 @@
       }).join('') : '<div class="empty">Belum ada scrim direkod.</div>') + '</div>' +
       '<div class="card"><h3>Papan ' + esc(L.metric) + ' divisyen</h3><p class="small muted" style="margin-top:-6px">Minimum 3 perlawanan.</p>' + (sc.papan.length ? '<table class="lb"><tbody>' + sc.papan.map(function (r, i) {
         return '<tr class="' + (r.me ? 'me' : '') + '"><td class="pos">' + (i + 1) + '</td><td><b>' + esc(r.IGN) + '</b><div class="small muted">' + esc(r.main) + ' main · ' + esc(r.menang) + ' ' + esc(L.win.toLowerCase()) + (d.me.Divisyen === 'PUBG' ? ' · purata damage ' + esc(r.purataD) : '') + ' · ' + esc(r.mvp) + ' MVP</div></td><td class="xp">' + esc(r.kda) + '</td></tr>';
-      }).join('') + '</tbody></table>' : '<div class="empty">Belum cukup data.</div>') + '</div></div>';
+      }).join('') + '</tbody></table>' : '<div class="empty">Belum cukup data.</div>') + '</div></div>' +
+      '<div class="sec-title"><h2>Liga dalaman <small>Scrim latihan mingguan antara kumpulan</small></h2></div>' +
+      ligaTable(d.liga, d.me.Divisyen, (d.teams.filter(function (t) { return t.Jenis === 'Kumpulan' && t.ahli.some(function (a) { return a.me; }); })[0] || {}).TeamID);
   }
 
   function sRanking() {
@@ -749,6 +825,17 @@
       var op = t.closest('[data-open]');
       if (op) { var im = op.querySelector('img'); lightbox(op.dataset.open, im ? im.alt : '', im && im.src.indexOf('data:') === 0 ? im.src : ''); return; }
       if (t.closest('[data-ign]')) return changeIGN();
+      var ka = t.closest('[data-kadd]');
+      if (ka) {
+        await busy(ka, function () { return A.call('CAPTAIN_ADD', { studentId: ka.dataset.kadd }); });
+        toast('Pemain ditambah ke kumpulan'); loadStudent(true); return;
+      }
+      var kr = t.closest('[data-kremove]');
+      if (kr) {
+        if (!(await confirmBox('Keluarkan pemain ini dari kumpulan? Dia akan jadi pemain bebas.', 'Keluarkan'))) return;
+        await busy(kr, function () { return A.call('CAPTAIN_REMOVE', { studentId: kr.dataset.kremove }); });
+        toast('Pemain dikeluarkan'); loadStudent(true); return;
+      }
       var sj = t.closest('[data-sijil]');
       if (sj) {
         var h = ST.d.history.filter(function (x) { return x.kodSijil === sj.dataset.sijil; })[0];
@@ -836,7 +923,7 @@
     };
     var onTab = root.querySelector('.tabs .on'); if (onTab && onTab.scrollIntoView) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     var view = document.getElementById('view');
-    var fn = { ringkasan: aRingkasan, pelajar: aPelajar, pertandingan: aPertandingan, latihan: aLatihan, pasukan: aEntity, sekatan: aEntity, organisasi: aEntity, akademik: aAkademik, permohonan: aPermohonan, kehadiran: aKehadiran, scrim: aScrim, pdpa: aPdpa, kewangan: aKewangan, tetapan: aTetapan, galeri: aGaleri, pengguna: aPengguna, audit: aAudit }[ST.tab];
+    var fn = { ringkasan: aRingkasan, pelajar: aPelajar, pertandingan: aPertandingan, latihan: aLatihan, pasukan: aPasukan, sekatan: aEntity, organisasi: aEntity, akademik: aAkademik, permohonan: aPermohonan, kehadiran: aKehadiran, scrim: aScrim, pdpa: aPdpa, kewangan: aKewangan, tetapan: aTetapan, galeri: aGaleri, pengguna: aPengguna, audit: aAudit }[ST.tab];
     Promise.resolve(fn(view)).then(function () { hydrate(view); });
   }
 
@@ -1155,6 +1242,11 @@
     var ps = a.penyertaan.filter(function (p) { return p.TournID === tid; });
     var inIds = ps.map(function (p) { return p.StudentID; });
     var pool = a.students.filter(function (s) { return s.Status !== 'Alumni' && inIds.indexOf(s.StudentID) < 0 && (t.Divisyen === 'SEMUA' || s.Divisyen === t.Divisyen); });
+    var poolIds = pool.filter(function (s) { return s.eligible; }).map(function (s) { return s.StudentID; });
+    var utamaIds = [];
+    a.pasukan.filter(function (p) { return p.Jenis === 'Skuad Utama' && (t.Divisyen === 'SEMUA' || p.Divisyen === t.Divisyen); }).forEach(function (p) {
+      String(p.Ahli || '').split(',').forEach(function (id) { if (poolIds.indexOf(id) >= 0) utamaIds.push(id); });
+    });
     var m = modal('Peserta · ' + t.Nama, '' +
       '<div class="row" style="margin-bottom:8px"><button class="btn green sm" data-cert>' + ic('down') + ' Jana sijil PDF (semua peserta selesai)</button><span class="small muted">Status <b>Selesai</b> sahaja. Kedudukan podium dapat Sijil Pencapaian, lain-lain Sijil Penyertaan.</span></div>' +
       (isSuper() ? '<div class="row" style="margin-bottom:12px"><button class="btn sm" data-x="csv">' + ic('down') + ' CSV pendaftaran</button><button class="btn dark sm" data-x="tsv">' + ic('copy') + ' Salin untuk Google Sheet / borang</button><label class="small"><input type="checkbox" data-incl> termasuk yang masih "Minat"</label></div>' : '<p class="small muted">Eksport data peribadi untuk pendaftaran hanya untuk superadmin.</p>') +
@@ -1171,7 +1263,8 @@
       '<div class="checks">' + (pool.length ? pool.map(function (s) {
         return '<label><input type="checkbox" value="' + esc(s.StudentID) + '"' + (s.eligible ? '' : ' disabled') + '> ' + esc(s.IGN) + ' <span class="muted small">' + esc(s.Role) + (s.eligible ? '' : ' · disekat') + '</span></label>';
       }).join('') : '<span class="muted small">Semua ahli divisyen ini sudah dalam senarai</span>') + '</div>' +
-      '<button class="btn sm" style="margin-top:10px" data-addp>' + ic('plus') + ' Tambah sebagai disahkan</button>', { wide: true });
+      '<div class="row" style="margin-top:10px"><button class="btn sm" data-addp>' + ic('plus') + ' Tambah sebagai disahkan</button>' +
+      (utamaIds.length ? '<button class="btn dark sm" data-addu>' + ic('star') + ' Tambah Skuad Utama (' + utamaIds.length + ')</button>' : '') + '</div>', { wide: true });
 
     m.body.onclick = async function (e) {
       var tg = e.target;
@@ -1187,6 +1280,11 @@
         if (!ids.length) return toast('Pilih sekurang-kurangnya seorang', true);
         await busy(tg.closest('[data-addp]'), function () { return A.call('ADD_PENYERTAAN', { tournId: tid, studentIds: ids }); });
         toast('Ditambah'); m.close(); await refresh(); peserta(tid); return;
+      }
+      var au = tg.closest('[data-addu]');
+      if (au) {
+        await busy(au, function () { return A.call('ADD_PENYERTAAN', { tournId: tid, studentIds: utamaIds }); });
+        toast(utamaIds.length + ' pemain Skuad Utama ditambah'); m.close(); await refresh(); peserta(tid); return;
       }
       var ce = tg.closest('[data-cert]');
       if (ce) {
@@ -1297,7 +1395,7 @@
         return [
           { k: 'NamaPasukan', l: 'Nama pasukan', req: 1 },
           { k: 'Divisyen', l: 'Divisyen', t: 'select', o: divOpts(false), rerender: 1 },
-          { k: 'Jenis', l: 'Jenis', t: 'select', o: ['Skuad Utama', 'Pasukan Dalaman', 'Simpanan'] },
+          { k: 'Jenis', l: 'Jenis', t: 'select', o: ['Pasukan Dalaman', 'Pasukan Kejohanan', 'Simpanan'], hint: 'Kumpulan tetap & Skuad Utama diurus di atas, bukan di sini.' },
           { k: 'Catatan', l: 'Catatan (jadual latihan dsb.)' },
           { k: 'Ahli', l: 'Ahli pasukan', t: 'checks', full: 1, o: function () { return studentOpts(d.Divisyen); } }
         ];
@@ -1330,6 +1428,125 @@
       cols: [['Susunan', '#'], ['Jawatan', 'Jawatan', function (r) { return '<b>' + esc(r.Jawatan) + '</b>'; }], ['Nama', 'Nama'], ['Divisyen', 'Div', function (r) { return esc(gameName(r.Divisyen)); }]]
     }
   };
+
+  /* ---------- Kumpulan tetap & Skuad Utama (admin) ---------- */
+  async function aPasukan(view) {
+    view.innerHTML = spinner();
+    var ov;
+    try { ov = await A.call('TEAMS_OVERVIEW'); } catch (e) { view.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+    var div = ST.pkDiv || 'MLBB', o = ov[div] || { cap: 0, calon: [], liga: [] }, cap = o.cap;
+    var all = ST.adm.pasukan.filter(function (p) { return p.Divisyen === div; });
+    var groups = all.filter(function (p) { return p.Jenis === 'Kumpulan'; }).sort(function (a, b) { return String(a.Kod).localeCompare(String(b.Kod)); });
+    var utama = all.filter(function (p) { return p.Jenis === 'Skuad Utama'; })[0];
+    var lain = all.filter(function (p) { return p.Jenis !== 'Kumpulan' && p.Jenis !== 'Skuad Utama'; });
+    var byId = {}, sk = {}, pos = {}, inG = {};
+    ST.adm.students.forEach(function (x) { byId[x.StudentID] = x; });
+    o.calon.forEach(function (c) { sk[c.StudentID] = c; });
+    o.liga.forEach(function (r, i) { pos[r.TeamID] = i + 1; });
+    groups.forEach(function (g) { ids(g).forEach(function (id) { inG[id] = g.NamaPasukan; }); });
+    var bebas = ST.adm.students.filter(function (x) { return x.Status !== 'Alumni' && x.Divisyen === div && !inG[x.StudentID]; });
+    function ids(t) { return String(t.Ahli || '').split(',').filter(String); }
+    function nm(id) { return byId[id] ? byId[id].IGN : id; }
+    function mrow(id, t) {
+      var x = byId[id] || {}, c = sk[id] || {};
+      return '<div class="member"><div class="row" style="flex-wrap:nowrap">' + avatar(div, x.IGN || id, fotoOf(id), 34) + '<div><b>' + esc(x.IGN || id) + '</b> ' + (t && t.Kapten === id ? KAP : '') + (c.layak === false ? ' <span class="chip red" style="font-size:10px">Disekat</span>' : '') +
+        '<div class="small muted">' + esc(x.Role || '—') + ' · skor ' + esc(c.skor || 0) + '</div></div></div>' + (t && t.Jenis === 'Kumpulan' && inUtama(id) ? '<span class="chip or" style="font-size:10px">UTAMA</span>' : '') + '</div>';
+    }
+    function inUtama(id) { return utama && ids(utama).indexOf(id) >= 0; }
+    view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Kumpulan & Skuad Utama</h2><div class="row"><div class="arena-filter" style="margin:0">' +
+      Object.keys(CFG.GAMES).map(function (g) { return '<button data-div="' + g + '" class="' + (div === g ? 'on' : '') + '">' + esc(CFG.GAMES[g].short) + '</button>'; }).join('') +
+      '</div><button class="btn sm" data-setup>' + ic('users') + ' Sediakan / kemas kini kumpulan</button></div></div>' +
+      '<p class="small muted" style="margin-top:-4px">Setiap divisyen ada 4 kumpulan tetap (ALPHA, BETA, CHARLIE, DELTA) dan satu Skuad Utama, maksimum ' + esc(cap) + ' ahli setiap satu. Kapten susun ahli kumpulan sendiri dari portal pelajar; pengurus pilih Skuad Utama. Nama khas ditukar di Tetapan, kemudian klik Sediakan untuk namakan semula.</p>' +
+      (!groups.length && !utama ? '<div class="empty">Kumpulan ' + esc(gameName(div)) + ' belum disediakan. Klik <b>Sediakan / kemas kini kumpulan</b>.</div>' :
+      // Skuad Utama
+      '<div class="card team glow" style="overflow:hidden;margin-bottom:16px">' + gwm(div, 'wm-side') + '<div class="side">UTAMA</div><div class="body">' +
+        '<div class="row between"><h3 style="margin:0">' + esc(utama ? utama.NamaPasukan : 'Skuad Utama') + ' <small class="muted">' + (utama ? ids(utama).length : 0) + '/' + esc(cap) + '</small></h3>' +
+        (utama ? '<button class="btn sm" data-utama>' + ic('star') + ' Pilih Skuad Utama</button>' : '') + '</div>' +
+        '<div class="small muted">First choice untuk kejohanan besar. Pilih berdasarkan skor prestasi (30% ' + esc(sl(div).metric) + ' scrim, 20% win rate, 25% kehadiran, 25% XP).</div>' +
+        (utama && ids(utama).length ? '<div class="grid g2" style="gap:0 18px;margin-top:6px">' + ids(utama).map(function (id) { return mrow(id, utama); }).join('') + '</div>' : '<div class="empty" style="margin-top:8px">Belum dipilih.</div>') + '</div></div>' +
+      // Kumpulan
+      '<div class="grid g2">' + groups.map(function (g) {
+        var m = ids(g);
+        return '<div class="card team" style="overflow:hidden">' + gwm(div, 'wm-side') + '<div class="side">' + esc(g.Kod || '') + '</div><div class="body">' +
+          '<div class="row between"><h3 style="margin:0">' + esc(g.NamaPasukan) + '</h3><span class="row" style="gap:6px">' + (pos[g.TeamID] ? '<span class="chip">Liga #' + pos[g.TeamID] + '</span>' : '') + '<button class="btn dark xs" data-gcap="' + esc(g.TeamID) + '">Kapten</button><button class="btn dark xs" data-ged="' + esc(g.TeamID) + '">' + ic('edit') + ' Ahli</button></span></div>' +
+          '<div class="small muted">' + m.length + '/' + esc(cap) + ' ahli · Kapten: ' + (g.Kapten ? esc(nm(g.Kapten)) : '<span style="color:var(--red)">belum dilantik</span>') + (g.Catatan ? ' · ' + esc(g.Catatan) : '') + '</div>' +
+          (m.length ? m.map(function (id) { return mrow(id, g); }).join('') : '<div class="empty" style="margin-top:8px">Tiada ahli. Lantik kapten dahulu, atau isi ahli terus.</div>') + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Pemain bebas <small class="muted">' + bebas.length + '</small></h3><p class="small muted" style="margin-top:-6px">Belum ada kumpulan. Kapten boleh ambil mereka.</p>' +
+        (bebas.length ? bebas.map(function (x) { return '<span class="chip" style="margin:0 6px 6px 0">' + esc(x.IGN) + ' · ' + esc(x.Role || '—') + '</span>'; }).join('') : '<div class="small muted">Semua ahli sudah ada kumpulan.</div>') + '</div>' +
+        '<div class="card"><h3>Liga dalaman</h3>' + ligaTable(o.liga, div, '') + '</div></div>') +
+      '<div class="sec-title"><h2>Pasukan lain <small>Pasukan khas kejohanan / simpanan</small></h2><button class="btn dark sm" data-add>' + ic('plus') + ' Tambah</button></div>' +
+      (lain.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pasukan</th><th>Jenis</th><th>Ahli</th><th></th></tr></thead><tbody>' + lain.map(function (r) {
+        return '<tr><td><b>' + esc(r.NamaPasukan) + '</b></td><td>' + esc(r.Jenis) + '</td><td>' + ids(r).map(function (id) { return '<span class="chip">' + esc(nm(id)) + '</span>'; }).join(' ') + '</td>' +
+          '<td class="act"><button class="btn dark xs" data-led="' + esc(r.TeamID) + '">' + ic('edit') + '</button> <button class="btn dark xs" data-ldel="' + esc(r.TeamID) + '">' + ic('trash') + '</button></td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="small muted">Tiada.</div>');
+
+    function team(id) { return all.filter(function (t) { return t.TeamID === id; })[0]; }
+    async function saveTeam(t, patch) {
+      await A.call('SAVE_ENTITY', { entity: 'Pasukan', data: Object.assign({}, t, patch) });
+      await loadAdmin(true);
+    }
+    view.onclick = async function (e) {
+      var t = e.target;
+      var dv = t.closest('[data-div]'); if (dv) { ST.pkDiv = dv.dataset.div; return aPasukan(view); }
+      var su = t.closest('[data-setup]');
+      if (su) {
+        var r = await busy(su, function () { return A.call('TEAMS_SETUP', { divisyen: div }); });
+        toast(r.dicipta + ' dicipta, ' + r.dinamaSemula + ' dinamakan semula'); return loadAdmin(true);
+      }
+      if (t.closest('[data-add]')) return editEnt('Pasukan', { Divisyen: div, Jenis: 'Pasukan Dalaman' });
+      var le = t.closest('[data-led]'); if (le) return editEnt('Pasukan', team(le.dataset.led));
+      var ld = t.closest('[data-ldel]'); if (ld) return delEnt('Pasukan', ld.dataset.ldel, 'Padam pasukan ini?');
+      var ge = t.closest('[data-ged]');
+      if (ge) {
+        var g = team(ge.dataset.ged);
+        return openForm({
+          title: 'Ahli ' + g.NamaPasukan, data: { Ahli: g.Ahli, Catatan: g.Catatan }, wide: true,
+          fields: [
+            { k: 'Ahli', l: 'Ahli (maksimum ' + cap + ')', t: 'checks', full: 1, o: function () {
+              return ST.adm.students.filter(function (x) { return x.Status !== 'Alumni' && x.Divisyen === div && (!inG[x.StudentID] || inG[x.StudentID] === g.NamaPasukan); })
+                .map(function (x) { return [x.StudentID, x.IGN + ' · ' + (x.Role || '-') + ' · skor ' + ((sk[x.StudentID] || {}).skor || 0)]; });
+            }, hint: 'Hanya pemain bebas dan ahli kumpulan ini dipaparkan. Seorang pemain hanya dalam satu kumpulan.' },
+            { k: 'Catatan', l: 'Catatan (pilihan)' }
+          ],
+          onSave: async function (vals) { await saveTeam(g, vals); toast('Kumpulan disimpan'); }
+        });
+      }
+      var gc = t.closest('[data-gcap]');
+      if (gc) {
+        var g2 = team(gc.dataset.gcap);
+        var mem = ids(g2);
+        if (!mem.length) return toast('Isi ahli kumpulan dahulu, kemudian lantik kapten', true);
+        return openForm({
+          title: 'Kapten ' + g2.NamaPasukan, data: { Kapten: g2.Kapten },
+          fields: [{ k: 'Kapten', l: 'Kapten', t: 'select', o: [['', '— tiada —']].concat(mem.map(function (id) { return [id, nm(id)]; })), hint: 'Kapten boleh tambah dan keluarkan ahli kumpulan ini dari portal pelajar.' }],
+          onSave: async function (vals) { await A.call('TEAM_SET_CAPTAIN', { teamId: g2.TeamID, studentId: vals.Kapten }); toast('Kapten dikemas kini'); await loadAdmin(true); }
+        });
+      }
+      if (t.closest('[data-utama]')) return utamaModal();
+    };
+
+    function utamaModal() {
+      var cur = ids(utama);
+      var m = modal('Pilih ' + utama.NamaPasukan, '<p class="small muted" style="margin-top:0">Calon disusun ikut skor prestasi. Pilih maksimum <b>' + esc(cap) + '</b> pemain (' + (cap - 1) + ' utama + 1 simpanan). Pemain disekat tidak boleh dipilih.</p>' +
+        '<div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>#</th><th>Pemain</th><th>Kumpulan</th><th>Skor</th><th>' + esc(sl(div).metric) + '</th><th>Win %</th><th>Hadir</th><th>XP</th></tr></thead><tbody>' +
+        o.calon.map(function (c, i) {
+          var on = cur.indexOf(c.StudentID) >= 0;
+          return '<tr><td><input type="checkbox" value="' + esc(c.StudentID) + '"' + (on ? ' checked' : '') + (c.layak || on ? '' : ' disabled') + '></td><td>' + (i + 1) + '</td><td><b>' + esc(c.IGN) + '</b>' + (c.layak ? '' : ' <span class="chip red" style="font-size:10px">Disekat</span>') + '<div class="small muted">' + esc(c.Role || '') + '</div></td>' +
+            '<td class="small">' + esc((inG[c.StudentID] || '—').replace(/^KAGE /, '')) + '</td><td><b style="color:var(--ort)">' + esc(c.skor) + '</b></td><td>' + esc(c.kda) + '</td><td>' + esc(c.winRate) + '%</td><td>' + esc(c.hadir) + '%</td><td>' + esc(c.xp) + '</td></tr>';
+        }).join('') + '</tbody></table></div><div class="row between" style="margin-top:12px"><span class="small" data-cnt></span><button class="btn" data-save>Simpan Skuad Utama</button></div><div class="err" data-err></div>', { wide: true });
+      function picked() { return Array.prototype.map.call(m.body.querySelectorAll('tbody input:checked'), function (x) { return x.value; }); }
+      function upd() { var n = picked().length; var el = m.body.querySelector('[data-cnt]'); el.textContent = n + '/' + cap + ' dipilih'; el.style.color = n > cap ? 'var(--red)' : ''; }
+      upd();
+      m.body.onchange = upd;
+      m.body.querySelector('[data-save]').onclick = async function () {
+        var p2 = picked();
+        if (p2.length > cap) { m.body.querySelector('[data-err]').textContent = 'Maksimum ' + cap + ' pemain'; return; }
+        try { await busy(this, function () { return saveTeam(utama, { Ahli: p2.join(',') }); }); m.close(); toast('Skuad Utama disimpan'); }
+        catch (er) { m.body.querySelector('[data-err]').textContent = er.message; }
+      };
+    }
+  }
 
   function aEntity(view) {
     var name = { pasukan: 'Pasukan', sekatan: 'Sekatan', organisasi: 'Organisasi' }[ST.tab];
@@ -1758,7 +1975,7 @@
   function teamsModal(x, parentView) {
     var su = null;
     try { su = x.Susunan ? JSON.parse(x.Susunan) : null; } catch (e) { su = null; }
-    var m = modal('Pasukan latihan · ' + x.Tajuk, '<p class="small muted" style="margin-top:0">Disusun daripada ahli yang <b>Hadir/Lewat</b> sahaja, ikut role utama. Dalam setiap role, pemain XP tinggi diberi kepada pasukan yang lebih lemah supaya seimbang. Role tanpa pemain diisi off-role (oren). Susun semula bila ada ahli lewat masuk. Pelajar nampak susunan ni dalam tab Latihan.</p>' +
+    var m = modal('Pasukan latihan · ' + x.Tajuk, '<p class="small muted" style="margin-top:0">Disusun daripada ahli yang <b>Hadir/Lewat</b> sahaja. Jika kumpulan tetap sudah dibentuk, ahli kekal dalam kumpulan sendiri; kumpulan yang kurang orang dapat pemain <b>pinjam</b> ikut role yang kosong, dan baki pemain jadi KAGE CAMPURAN. Tanpa kumpulan, pasukan disusun rawak seimbang ikut role dan XP. Role off-role ditanda oren. Susun semula bila ada ahli lewat masuk. Pelajar nampak susunan ni dalam tab Latihan.</p>' +
       '<button class="btn sm" data-gen>' + ic('users') + (su ? ' Susun semula' : ' Susun pasukan') + '</button><div data-out style="margin-top:14px">' + (su ? teamCards(su, false) + '<p class="small muted">Dijana ' + esc(fmtD(su.dijana)) + ' oleh ' + esc(su.oleh) + '</p>' : '') + '</div>', { wide: true });
     m.body.querySelector('[data-gen]').onclick = async function () {
       var r = await busy(this, function () { return A.call('SESSION_TEAMS', { id: x.SesiID }); });
@@ -1809,6 +2026,7 @@
         return '<tr><td><div class="row" style="flex-wrap:nowrap">' + avatar(p.Divisyen, p.IGN, fotoOf(p.StudentID), 36) + '<div><b>' + esc(p.IGN) + '</b><div class="small muted">' + esc(p.Role || '') + '</div></div></div></td>' +
           '<td>' + esc(p.main) + '</td><td>' + esc(p.menang) + '</td><td>' + esc(p.winRate) + '%</td><td><b style="color:var(--ort)">' + esc(p.kda) + '</b></td><td>' + esc(p.K) + '</td><td>' + esc(p.D) + '</td><td>' + esc(p.A) + '</td><td>' + esc(p.mvp) + '</td><td class="small">' + esc(p.heroUtama.join(', ')) + '</td></tr>';
       }).join('') : '<tr><td colspan="10"><div class="empty">Belum ada data scrim untuk divisyen ini.</div></td></tr>') + '</tbody></table></div>' +
+      '<div class="sec-title"><h2>Liga dalaman <small>Scrim latihan mingguan antara kumpulan. Rekod dengan jenis Liga dalaman.</small></h2></div>' + ligaTable((data.liga || {})[div], div, '') +
       '<div class="sec-title"><h2>Perlawanan <small>' + scrims.length + '</small></h2></div>' +
       (scrims.length ? '<div class="grid g2">' + scrims.map(function (x) {
         var a = x.pemain.filter(function (p) { return p.Pihak === 'A'; }), b = x.pemain.filter(function (p) { return p.Pihak === 'B'; });
@@ -1822,14 +2040,16 @@
       var dv = t.closest('[data-div]'); if (dv) { ST.scDiv = dv.dataset.div; return aScrim(view); }
       var ssb = t.closest('[data-ss]'); if (ssb) return lightbox(ssb.dataset.ss, 'Screenshot bukti scrim', '');
       var so = t.closest('[data-sort]'); if (so) { ST.scSort = so.dataset.sort; return aScrim(view); }
-      if (t.closest('[data-add]')) return scrimForm({ Divisyen: div, Tarikh: new Date().toISOString().slice(0, 10), Jenis: 'Scrim dalaman', pemain: [] }, view);
-      var ed = t.closest('[data-ed]'); if (ed) return scrimForm(data.scrims.filter(function (x) { return x.ScrimID === ed.dataset.ed; })[0], view);
+      var kump = (data.kumpulan || []).filter(function (g) { return g.Divisyen === div; });
+      if (t.closest('[data-add]')) return scrimForm({ Divisyen: div, Tarikh: new Date().toISOString().slice(0, 10), Jenis: kump.some(function (g) { return g.Ahli; }) ? 'Liga dalaman' : 'Scrim dalaman', pemain: [] }, view, kump);
+      var ed = t.closest('[data-ed]'); if (ed) return scrimForm(data.scrims.filter(function (x) { return x.ScrimID === ed.dataset.ed; })[0], view, kump);
       var dl = t.closest('[data-del]');
       if (dl) { if (!(await confirmBox('Padam rekod scrim ini? XP berkaitan akan ditarik balik.', 'Padam'))) return; await A.call('DELETE_SCRIM', { id: dl.dataset.del }); toast('Dipadam'); aScrim(view); }
     };
   }
 
-  function scrimForm(x, parentView) {
+  function scrimForm(x, parentView, kump) {
+    kump = kump || [];
     var div = x.Divisyen, L = sl(div);
     var studs = ST.adm.students.filter(function (s2) { return s2.Status !== 'Alumni' && s2.Divisyen === div; });
     var teams = ST.adm.pasukan.filter(function (p) { return p.Divisyen === div; }).map(function (p) { return p.NamaPasukan; });
@@ -1840,15 +2060,18 @@
         ['K', 'D', 'A'].map(function (k) { return '<td><input class="inp" data-f="' + k + '" inputmode="numeric" value="' + esc(p[k] || '') + '" style="margin:0;width:58px;text-align:center"></td>'; }).join('') +
         '<td style="text-align:center"><input type="radio" name="mvp"' + (p.MVP === 'Ya' ? ' checked' : '') + '></td><td><button class="btn dark xs" data-rm type="button">' + ic('trash') + '</button></td></tr>';
     }
+    function gopt(v) { return '<option value="">— pilih kumpulan —</option>' + kump.map(function (g) { return '<option value="' + esc(g.TeamID) + '"' + (g.TeamID === v ? ' selected' : '') + '>' + esc(g.NamaPasukan) + (g.Ahli ? '' : ' (kosong)') + '</option>'; }).join(''); }
     var rows0 = (x.pemain && x.pemain.length) ? x.pemain : [{ Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'B' }, { Pihak: 'B' }, { Pihak: 'B' }, { Pihak: 'B' }, { Pihak: 'B' }].slice(0, div === 'EFOOTBALL' ? 2 : 10);
     if (div === 'EFOOTBALL' && !(x.pemain && x.pemain.length)) rows0 = [{ Pihak: 'A' }, { Pihak: 'B' }];
     if (div === 'PUBG' && !(x.pemain && x.pemain.length)) rows0 = [{ Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }];
     var m = modal(x.ScrimID ? 'Edit scrim' : 'Rekod scrim ' + gameName(div), '' +
       '<div class="form-grid">' +
       '<label class="f">Tarikh<input type="date" data-s="Tarikh" value="' + esc(x.Tarikh || '') + '"></label>' +
-      '<label class="f">Jenis<select data-s="Jenis">' + ['Scrim dalaman', 'Scrim luar', 'Custom tapisan'].map(function (j) { return '<option' + (x.Jenis === j ? ' selected' : '') + '>' + j + '</option>'; }).join('') + '</select></label>' +
-      '<label class="f">Pasukan A<input data-s="PasukanA" list="dl-team" value="' + esc(x.PasukanA || '') + '"></label>' +
-      '<label class="f">' + (div === 'PUBG' ? 'Lobi / lawan (pilihan)' : 'Pasukan B / lawan') + '<input data-s="PasukanB" list="dl-team" value="' + esc(x.PasukanB === 'Lobi' ? '' : (x.PasukanB || '')) + '"></label>' +
+      '<label class="f">Jenis<select data-s="Jenis">' + ['Liga dalaman', 'Scrim dalaman', 'Scrim luar', 'Custom tapisan'].map(function (j) { return '<option' + (x.Jenis === j ? ' selected' : '') + '>' + j + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f" data-liga>Kumpulan A<select data-s="TeamA">' + gopt(x.TeamA) + '</select></label>' +
+      (div === 'PUBG' ? '' : '<label class="f" data-liga>Kumpulan B<select data-s="TeamB">' + gopt(x.TeamB) + '</select></label>') +
+      '<label class="f" data-bebas>Pasukan A<input data-s="PasukanA" list="dl-team" value="' + esc(x.PasukanA || '') + '"></label>' +
+      '<label class="f" data-bebas>' + (div === 'PUBG' ? 'Lobi / lawan (pilihan)' : 'Pasukan B / lawan') + '<input data-s="PasukanB" list="dl-team" value="' + esc(x.PasukanB === 'Lobi' ? '' : (x.PasukanB || '')) + '"></label>' +
       (div === 'PUBG' ?
         '<label class="f">Kedudukan squad (#)<input data-s="Kedudukan" inputmode="numeric" value="' + esc(x.Kedudukan || '') + '" placeholder="1 = chicken dinner"></label>' +
         '<label class="f">Jumlah pasukan dalam lobi<input data-s="JumlahPasukan" inputmode="numeric" value="' + esc(x.JumlahPasukan || '') + '" placeholder="cth 26"></label>'
@@ -1861,6 +2084,26 @@
       '<button class="btn dark xs" data-addrow type="button" style="margin-top:8px">' + ic('plus') + ' Tambah pemain</button>' +
       '<label class="drop" style="margin-top:12px">' + ic('upload') + ' <span data-ssl>Screenshot keputusan sebagai bukti (pilihan, boleh lebih dari satu)' + (x.bukti && x.bukti.length ? ' · ' + x.bukti.length + ' sudah dilampir' : '') + '</span><input type="file" accept="image/*" multiple hidden data-ssf></label>' +
       '<div class="err" data-err></div><button class="btn block" data-save style="margin-top:10px">Simpan scrim</button>', { wide: true });
+    function ligaMode() {
+      var on = m.body.querySelector('[data-s="Jenis"]').value === 'Liga dalaman';
+      m.body.querySelectorAll('[data-liga]').forEach(function (el) { el.style.display = on ? '' : 'none'; });
+      m.body.querySelectorAll('[data-bebas]').forEach(function (el) { el.style.display = on ? 'none' : ''; });
+    }
+    ligaMode();
+    // pilih kumpulan: isi baris pemain pihak itu dengan ahli kumpulan (jika belum diisi)
+    m.body.addEventListener('change', function (e) {
+      if (e.target.matches('[data-s="Jenis"]')) return ligaMode();
+      var side = e.target.matches('[data-s="TeamA"]') ? 'A' : e.target.matches('[data-s="TeamB"]') ? 'B' : '';
+      if (!side) return;
+      var g = kump.filter(function (k) { return k.TeamID === e.target.value; })[0];
+      if (!g) return;
+      var tb = m.body.querySelector('tbody');
+      var rowsS = Array.prototype.filter.call(tb.querySelectorAll('tr'), function (tr) { return tr.querySelector('[data-f="Pihak"]').value === side; });
+      if (rowsS.some(function (tr) { return tr.querySelector('[data-f="StudentID"]').value; })) return;
+      rowsS.forEach(function (tr) { tr.remove(); });
+      var html = String(g.Ahli || '').split(',').filter(String).map(function (id) { return prow({ StudentID: id, Pihak: side }); }).join('');
+      if (side === 'A') tb.insertAdjacentHTML('afterbegin', html); else tb.insertAdjacentHTML('beforeend', html);
+    });
     m.body.querySelector('[data-ssf]').onchange = function (e) { var n = e.target.files.length; if (n) m.body.querySelector('[data-ssl]').textContent = n + ' screenshot dipilih, dimuat naik selepas simpan'; };
     m.body.onclick = async function (e) {
       var t = e.target;
@@ -1870,6 +2113,7 @@
       if (!sv) return;
       var d = { ScrimID: x.ScrimID || '', Divisyen: div };
       m.body.querySelectorAll('[data-s]').forEach(function (el) { d[el.dataset.s] = el.value.trim(); });
+      if (d.Jenis !== 'Liga dalaman') { d.TeamA = ''; d.TeamB = ''; }
       var players = Array.prototype.map.call(m.body.querySelectorAll('tbody tr'), function (tr) {
         var p = {};
         tr.querySelectorAll('[data-f]').forEach(function (el) { p[el.dataset.f] = el.value.trim(); });
@@ -1971,6 +2215,9 @@
     var c;
     try { c = await A.call('GET_SETTINGS'); } catch (e) { view.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
     var groups = [
+      ['Kumpulan & liga dalaman', 'Nama kumpulan jadi KAGE ALPHA <nama khas>, dan Skuad Utama jadi KAGE <nama skuad> <nama khas>. Lepas tukar, klik Sediakan / kemas kini kumpulan di tab Pasukan untuk namakan semula.', [
+        { k: 'NAMA_KHAS_MLBB', l: 'Nama khas MLBB' }, { k: 'NAMA_KHAS_PUBG', l: 'Nama khas PUBG' }, { k: 'NAMA_KHAS_EFOOTBALL', l: 'Nama khas eFootball' },
+        { k: 'NAMA_SKUAD_UTAMA', l: 'Nama Skuad Utama' }, { k: 'LIGA_MULA', l: 'Liga musim ini bermula', t: 'date', hint: 'Kosong = 1 Januari tahun semasa' }]],
       ['Sijil', 'Nama & jawatan pada sijil penyertaan/pencapaian.', [{ k: 'SIJIL_PENANDATANGAN', l: 'Penandatangan' }, { k: 'SIJIL_JAWATAN', l: 'Jawatan' }]],
       ['Yuran ahli', 'Jumlah yuran tahunan. 0 = tiada yuran (status yuran tidak dipaparkan kepada pelajar).', [{ k: 'YURAN_TAHUNAN', l: 'Yuran tahunan (RM)', t: 'number' }]],
       ['Emel keputusan permohonan', 'Dihantar dari akaun Google pemilik Sheet. Ganti automatik: {NAMA} {IGN} {DIVISYEN} {ID} {PORTAL}. Kata laluan tidak pernah dihantar melalui emel.', [{ k: 'EMEL_TERIMA', l: 'Emel: diterima', t: 'textarea', full: 1 }, { k: 'EMEL_TOLAK', l: 'Emel: ditolak', t: 'textarea', full: 1 }]]
