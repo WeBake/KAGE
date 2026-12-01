@@ -6,7 +6,7 @@
  * URL ini BUKAN rahsia — semua akses dikawal oleh login + session token di server.
  */
 window.KAGE_CONFIG = {
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycbwga3w8W-oviqFxwKSB9LjR_vsGMESZjxJ8oPGk9FVrJpDlBJ-wBwqA24qDIkHSp-nnvQ/exec',
 
   GAMES: {
     MLBB: {
