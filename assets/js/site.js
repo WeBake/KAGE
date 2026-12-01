@@ -128,4 +128,36 @@
     if (d.sejarah && d.sejarah.length) { data = d.sejarah; renderAll(); }
     renderNext(d.upcoming);
   }).catch(function () { /* senyap: kekal guna data portfolio */ });
+
+  // Galeri awam
+  window.KAGE_API.call('PUBLIC_GALLERY').then(function (list) {
+    list = (list || []).filter(function (g) { return String(g.thumb).indexOf('data:image/') === 0; });
+    if (!list.length) return;
+    var el = document.getElementById('gal');
+    list.forEach(function (g) {
+      var f = document.createElement('figure'); f.className = 'gi';
+      var im = document.createElement('img'); im.src = g.thumb; im.alt = g.Tajuk || g.Pertandingan || 'Gambar KAGE'; im.loading = 'lazy';
+      var cap = document.createElement('figcaption');
+      var b = document.createElement('b'); b.textContent = g.Tajuk || g.Pertandingan || 'KAGE';
+      cap.appendChild(b);
+      if (g.Pertandingan) { var sp = document.createElement('span'); sp.textContent = g.Pertandingan; cap.appendChild(sp); }
+      f.append(im, cap);
+      f.onclick = function () { openFull(g, im.src); };
+      el.appendChild(f);
+    });
+    document.getElementById('galeri').classList.remove('hide');
+  }).catch(function () { /* tiada galeri */ });
+
+  function openFull(g, thumb) {
+    var bg = document.createElement('div'); bg.className = 'modal-bg';
+    var box = document.createElement('div'); box.className = 'modal wide';
+    var im = document.createElement('img'); im.src = thumb; im.alt = g.Tajuk || '';
+    im.style.cssText = 'width:100%;max-height:78vh;object-fit:contain;border-radius:10px;background:var(--navy)';
+    var cap = document.createElement('p'); cap.className = 'muted small'; cap.textContent = [g.Tajuk, g.Pertandingan].filter(Boolean).join(' · ');
+    box.append(im, cap); bg.appendChild(box); document.body.appendChild(bg);
+    bg.onclick = function (e) { if (e.target === bg) bg.remove(); };
+    window.KAGE_API.call('PUBLIC_MEDIA_FULL', { id: g.MediaID }).then(function (r) {
+      if (String(r.data).indexOf('data:image/') === 0) im.src = r.data;
+    }).catch(function () { /* kekal thumbnail */ });
+  }
 })();

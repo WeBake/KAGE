@@ -5,7 +5,7 @@
  */
 (function (G) {
   'use strict';
-  var KEY = 'kage_demo_db_v3';
+  var KEY = 'kage_demo_db_v4';
   var db = null;
 
   function load() {
@@ -162,17 +162,35 @@
       return f.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day)
         .replace('HH', p.hour).replace('mm', p.minute).replace('ss', p.second);
     },
-    base64Decode: function (b) { return { length: b.length }; },
-    newBlob: function (bytes, mime, name) { return { mime: mime, name: name }; }
+    base64Decode: function (b) { return { b64: b }; },
+    base64Encode: function (bytes) { return bytes && bytes.b64 ? bytes.b64 : ''; },
+    newBlob: function (bytes, mime, name) { return { bytes: bytes, mime: mime, name: name }; }
   };
 
-  var fileSeq = 0;
+  // Fail Drive demo disimpan dalam memori sahaja (hilang bila reload)
+  var files = {}, fileSeq = 0;
   function folder() {
-    return { getId: function () { return 'demo-folder'; }, createFile: function () { var id = 'demo-file-' + (++fileSeq) + '-' + Date.now(); return { getId: function () { return id; } }; } };
+    return {
+      getId: function () { return 'demo-folder'; },
+      createFile: function (blob) {
+        var id = 'demo-file-' + (++fileSeq) + '-' + Date.now();
+        files[id] = blob;
+        return { getId: function () { return id; } };
+      }
+    };
   }
   G.DriveApp = {
     getFolderById: folder, createFolder: folder,
-    getFileById: function () { return { setTrashed: function () { } }; }
+    getFileById: function (id) {
+      var f = files[id];
+      return {
+        setTrashed: function () { delete files[id]; },
+        getBlob: function () {
+          if (!f) throw new Error('Fail asal tiada dalam mod demo (hanya thumbnail disimpan)');
+          return { getContentType: function () { return f.mime; }, getBytes: function () { return f.bytes; } };
+        }
+      };
+    }
   };
   G.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: function (s) { return { s: s, setMimeType: function () { return this; } }; } };
 

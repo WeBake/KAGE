@@ -24,7 +24,9 @@ nama penuh, no. kad pengenalan, kelas, no. telefon pelajar dan ibu bapa, emel pe
 
 ☐ Saya bersetuju data anak saya diproses seperti di atas.
 
-☐ (Pilihan) Saya membenarkan gambar anak saya (tanpa nama penuh) dipaparkan di laman web/media sosial rasmi KAGE.
+☐ Saya membenarkan foto profil anak saya dipaparkan kepada ahli KAGE dalam portal kelab (tidak di laman awam).
+
+☐ (Pilihan) Saya membenarkan gambar anak saya semasa aktiviti/pertandingan (tanpa nama penuh) dipaparkan di laman web/media sosial rasmi KAGE.
 
 Nama ibu bapa / penjaga: ______________________________
 No. telefon: ____________________

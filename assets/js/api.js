@@ -22,6 +22,7 @@
     if (!demoReady) {
       demoReady = loadScript('assets/js/demo/shim.js')
         .then(function () { return loadScript('apps-script/Code.js'); })
+        .then(function () { return loadScript('assets/js/demo/demo-images.js'); })
         .then(function () { return loadScript('assets/js/demo/seed.js'); })
         .then(function () { window.seedKageDemo(); });
     }
@@ -53,7 +54,7 @@
   function setSession(d) { store('kage_token', d.token); store('kage_role', d.role); store('kage_name', d.name); }
   function clear() { store('kage_token', null); store('kage_role', null); store('kage_name', null); }
   function session() { return { token: read('kage_token'), role: read('kage_role'), name: read('kage_name') }; }
-  function resetDemo() { if (window.KAGE_DEMO) window.KAGE_DEMO.reset(); else { try { localStorage.removeItem('kage_demo_db_v3'); } catch (e) { /* abaikan */ } } clear(); }
+  function resetDemo() { if (window.KAGE_DEMO) window.KAGE_DEMO.reset(); else { try { localStorage.removeItem('kage_demo_db_v4'); } catch (e) { /* abaikan */ } } clear(); }
 
   window.KAGE_API = { call: call, demo: demo, setSession: setSession, clear: clear, session: session, resetDemo: resetDemo };
 })();

@@ -112,6 +112,15 @@
       ['Pengurus MLBB', 'AqilZz', 'MLBB', 5], ['Pengurus PUBG', 'RYNx', 'PUBG', 6], ['Pengurus eFootball', 'AdamMQ', 'EFOOTBALL', 7]];
     O.forEach(function (r, i) { G.upsert_('Organisasi', { OID: 'O' + i, Jawatan: r[0], Nama: r[1], Divisyen: r[2], Susunan: String(r[3]) }); });
 
+    var IMG = G.KAGE_DEMO_IMG;
+    if (IMG) {
+      var sa = { u: 'SUPERADMIN' };
+      [['g0', 'T-GEMPAK1', 'Juara GEMPAK S1, menang akhir 3-0'], ['g1', 'T-MEL24', 'Skuad MEL KL 2024'], ['g2', 'T-SFC', 'Selangor Future Cup'], ['g3', '', 'Bootcamp KAGE x KEMMAH']]
+        .forEach(function (g) { G.uploadMedia_({ jenis: 'Pertandingan', rujukan: g[1], tajuk: g[2], awam: 'Ya', full: IMG[g[0]], thumb: IMG[g[0]] }, sa); });
+      G.uploadMedia_({ jenis: 'Pemain', rujukan: 'KG0001', full: IMG.p0, thumb: IMG.p0 }, sa);
+      G.uploadMedia_({ jenis: 'Pemain', rujukan: 'KG0011', full: IMG.p1, thumb: IMG.p1 }, sa);
+    }
+
     G.KAGE_DEMO.markSeeded();
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -38,6 +38,7 @@
     down: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
     edit: '<path d="M4 20h4L20 8l-4-4L4 16z"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V4h12"/>'
   };
   function ic(n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'; }
@@ -197,18 +198,74 @@
     return navigator.clipboard.writeText(txt);
   }
 
-  function compressImage(file) {
+  /* ---------- Avatar ikut game ---------- */
+  var EMBLEM = {
+    MLBB: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M9.5 17.5 21 6V3h-3L6.5 14.5"/><path d="M11 19l-6-6M8 16l-4 4M5 21l-2-2"/>',
+    PUBG: '<circle cx="12" cy="12" r="8"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/><circle cx="12" cy="12" r="1"/>',
+    EFOOTBALL: '<circle cx="12" cy="12" r="9"/><path d="m12 7 4 3-1.5 4.8h-5L8 10z"/><path d="M12 3v4M16 10l4.5-1.5M14.5 14.8l2.5 4M9.5 14.8l-2.5 4M8 10 3.5 8.5"/>'
+  };
+  function emblem(div) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (EMBLEM[div] || EMBLEM.MLBB) + '</svg>'; }
+  function avatar(div, ign, fotoId, size) {
+    var d = EMBLEM[div] ? div : 'MLBB';
+    var ini = String(ign || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?';
+    return '<div class="av g-' + d + '" style="--s:' + (size || 44) + 'px"' + (fotoId ? ' data-foto="' + esc(fotoId) + '"' : '') + ' title="' + esc(gameName(d)) + '">' +
+      '<div class="fr"></div><div class="in"><span class="em">' + emblem(d) + '</span><span class="ini">' + esc(ini) + '</span></div>' +
+      '<div class="bd">' + emblem(d) + '</div></div>';
+  }
+  // Muat thumbnail (foto pemain & galeri) secara lazy, cache dalam memori sesi sahaja
+  async function hydrate(el) {
+    if (!el) return;
+    var nodes = Array.prototype.slice.call(el.querySelectorAll('[data-foto],[data-thumb]'));
+    if (!nodes.length) return;
+    ST.thumbs = ST.thumbs || {};
+    var need = [];
+    nodes.forEach(function (n) { var id = n.getAttribute('data-foto') || n.getAttribute('data-thumb'); if (!(id in ST.thumbs) && need.indexOf(id) < 0) need.push(id); });
+    for (var i = 0; i < need.length; i += 60) {
+      try {
+        var got = await A.call('MEDIA_THUMBS', { ids: need.slice(i, i + 60) });
+        need.slice(i, i + 60).forEach(function (id) { ST.thumbs[id] = got[id] || ''; });
+      } catch (e) { return; }
+    }
+    nodes.forEach(function (n) {
+      var id = n.getAttribute('data-foto') || n.getAttribute('data-thumb');
+      var src = ST.thumbs[id];
+      if (!src || src.indexOf('data:image/') !== 0) return;
+      if (n.hasAttribute('data-thumb')) { n.src = src; n.removeAttribute('data-thumb'); return; }
+      var inner = n.querySelector('.in');
+      var img = document.createElement('img'); img.alt = ''; img.src = src;
+      inner.textContent = ''; inner.appendChild(img);
+      n.classList.add('has-foto'); n.removeAttribute('data-foto');
+    });
+  }
+  function lightbox(id, title, thumb) {
+    var m = modal(title || 'Gambar', '<div class="lb-img"><div class="spin"></div></div>', { wide: true });
+    var box = m.body.querySelector('.lb-img');
+    function show(src) { box.textContent = ''; var im = document.createElement('img'); im.alt = title || ''; im.src = src; box.appendChild(im); }
+    A.call('MEDIA_FULL', { id: id }).then(function (r) { if (String(r.data).indexOf('data:image/') === 0) show(r.data); })
+      .catch(function () { if (thumb) show(thumb); else box.textContent = 'Gambar tidak dapat dimuat.'; });
+  }
+  async function makeThumb(file, max, maxLen) {
+    var q = [0.8, 0.7, 0.6, 0.5, 0.4];
+    for (var i = 0; i < q.length; i++) {
+      var d = await compressImage(file, max, q[i]);
+      if (d.length < maxLen) return d;
+      max = Math.round(max * 0.85);
+    }
+    throw new Error('Gambar terlalu kompleks untuk thumbnail');
+  }
+
+  function compressImage(file, maxSide, quality) {
     return new Promise(function (res, rej) {
       if (!file || !/^image\//.test(file.type)) return rej(new Error('Pilih fail gambar (screenshot)'));
       if (file.size > 15 * 1024 * 1024) return rej(new Error('Gambar terlalu besar'));
       var img = new Image(), url = URL.createObjectURL(file);
       img.onload = function () {
-        var max = 1600, w = img.naturalWidth, h = img.naturalHeight, sc = Math.min(1, max / Math.max(w, h));
+        var max = maxSide || 1600, w = img.naturalWidth, h = img.naturalHeight, sc = Math.min(1, max / Math.max(w, h));
         var c = document.createElement('canvas');
         c.width = Math.round(w * sc); c.height = Math.round(h * sc);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
-        res(c.toDataURL('image/jpeg', 0.82));
+        res(c.toDataURL('image/jpeg', quality || 0.82));
       };
       img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('Gambar tak dapat dibaca')); };
       img.src = url;
@@ -244,7 +301,7 @@
 
   async function logout() {
     try { await A.call('LOGOUT'); } catch (e) { /* tetap keluar */ }
-    A.clear(); ST = { lbScope: 'semua' }; setWho(); viewLogin('Anda telah log keluar.');
+    A.clear(); ST = { lbScope: 'semua', thumbs: {} }; setWho(); viewLogin('Anda telah log keluar.');
   }
 
   function changePassword(forced) {
@@ -334,7 +391,7 @@
     var d = ST.d;
     var pendingL = d.latihan.filter(function (l) { return !l.myStatus || l.myStatus === 'Ditolak'; }).filter(function (l) { return !l.lewat; }).length;
     var openT = d.tournaments.filter(function (t) { return t.bolehDaftar && !t.myStatus; }).length;
-    var tabs = [['utama', 'Utama', 'home'], ['latihan', 'Latihan', 'target', pendingL], ['pertandingan', 'Pertandingan', 'trophy', openT], ['pasukan', 'Pasukan', 'users'], ['ranking', 'Ranking', 'chart'], ['kage', 'KAGE', 'flag']];
+    var tabs = [['utama', 'Utama', 'home'], ['latihan', 'Latihan', 'target', pendingL], ['pertandingan', 'Pertandingan', 'trophy', openT], ['pasukan', 'Pasukan', 'users'], ['ranking', 'Ranking', 'chart'], ['galeri', 'Galeri', 'image'], ['kage', 'KAGE', 'flag']];
     root.innerHTML = '<div class="wrap"><nav class="tabs">' + tabs.map(function (t) {
       return '<button data-tab="' + t[0] + '" class="' + (ST.tab === t[0] ? 'on' : '') + '">' + ic(t[2]) + esc(t[1]) + (t[3] ? '<span class="cnt">' + t[3] + '</span>' : '') + '</button>';
     }).join('') + '</nav><main class="app" id="view"></main></div>';
@@ -342,9 +399,11 @@
       var b = e.target.closest('[data-tab]');
       if (b) { ST.tab = b.dataset.tab; renderStudent(); window.scrollTo(0, 0); }
     };
+    var onTab = root.querySelector('.tabs .on'); if (onTab && onTab.scrollIntoView) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     var view = document.getElementById('view');
-    view.innerHTML = ({ utama: sUtama, latihan: sLatihan, pertandingan: sPertandingan, pasukan: sPasukan, ranking: sRanking, kage: sKage }[ST.tab])();
+    view.innerHTML = ({ utama: sUtama, latihan: sLatihan, pertandingan: sPertandingan, pasukan: sPasukan, ranking: sRanking, galeri: sGaleri, kage: sKage }[ST.tab])();
     bindStudent(view);
+    hydrate(view);
   }
 
   function eligibilityBanner(el) {
@@ -372,7 +431,7 @@
     var firstName = String(me.NamaPenuh || '').split(' ')[0];
     return '' +
       '<div class="card player glow">' +
-      '<div class="avatar hex">' + esc(initials) + '</div>' +
+      avatar(me.Divisyen, me.IGN || initials, me.foto, 104) +
       '<div><div class="small muted">Assalamualaikum, ' + esc(firstName.charAt(0) + firstName.slice(1).toLowerCase()) + '</div>' +
       '<div class="ign">' + esc(me.IGN || me.StudentID) + '</div>' +
       '<div class="row" style="margin-top:8px"><span class="chip or">' + esc(gameName(me.Divisyen)) + '</span><span class="chip">' + esc(me.Role || 'Role belum ditetapkan') + '</span><span class="chip gold">' + esc(me.RankTertinggi || '—') + '</span></div>' +
@@ -483,7 +542,7 @@
         '<div class="row between"><h3 style="margin:0">' + esc(t.NamaPasukan) + '</h3>' + (mine ? '<span class="chip or">Pasukan anda</span>' : '') + '</div>' +
         (t.Catatan ? '<div class="small muted">' + esc(t.Catatan) + '</div>' : '') +
         '<div style="margin-top:8px">' + t.ahli.map(function (a) {
-          return '<div class="member' + (a.me ? ' me' : '') + '"><div><b>' + esc(a.IGN) + '</b><div class="small muted">' + esc(a.RankTertinggi) + '</div></div><span class="chip">' + esc(a.Role || '—') + '</span></div>';
+          return '<div class="member' + (a.me ? ' me' : '') + '"><div class="row" style="flex-wrap:nowrap">' + avatar(a.Divisyen, a.IGN, a.foto, 40) + '<div><b>' + esc(a.IGN) + '</b><div class="small muted">' + esc(a.RankTertinggi) + '</div></div></div><span class="chip">' + esc(a.Role || '—') + '</span></div>';
         }).join('') + '</div></div></div>';
     }).join('') + '</div>';
   }
@@ -494,14 +553,14 @@
     var top = list.slice(0, 3);
     function pod(r, i) {
       if (!r) return '<div class="p p' + (i + 1) + '"></div>';
-      return '<div class="p p' + (i + 1) + '"><div class="blk"><div class="pos">' + (i + 1) + '</div><div class="n">' + esc(r.IGN) + '</div><div class="small muted">' + esc(gameName(r.Divisyen)) + ' · ' + esc(r.level) + '</div><div style="font-family:var(--font-d);font-size:28px;color:var(--ort)">' + esc(r.xp) + ' XP</div></div></div>';
+      return '<div class="p p' + (i + 1) + '"><div class="blk"><div style="display:flex;justify-content:center;margin-bottom:6px">' + avatar(r.Divisyen, r.IGN, r.foto, i === 0 ? 70 : 56) + '</div><div class="pos">' + (i + 1) + '</div><div class="n">' + esc(r.IGN) + '</div><div class="small muted">' + esc(gameName(r.Divisyen)) + ' · ' + esc(r.level) + '</div><div style="font-family:var(--font-d);font-size:28px;color:var(--ort)">' + esc(r.xp) + ' XP</div></div></div>';
     }
     return '<div class="row between" style="margin-bottom:14px"><h2 style="font-size:40px">Papan ranking</h2><div class="row">' +
       '<button class="btn xs ' + (ST.lbScope === 'semua' ? '' : 'dark') + '" data-scope="semua">Semua</button>' +
       '<button class="btn xs ' + (ST.lbScope === 'div' ? '' : 'dark') + '" data-scope="div">' + esc(gameName(d.me.Divisyen)) + '</button></div></div>' +
       '<div class="podium">' + pod(top[1], 1) + pod(top[0], 0) + pod(top[2], 2) + '</div>' +
       '<div class="card" style="padding:4px 10px"><table class="lb"><tbody>' + list.map(function (r, i) {
-        return '<tr class="' + (r.me ? 'me' : '') + '"><td class="pos">' + (i + 1) + '</td><td><b>' + esc(r.IGN) + '</b>' + (r.me ? ' <span class="chip or">Anda</span>' : '') + '<div class="small muted">' + esc(gameName(r.Divisyen)) + ' · ' + esc(r.Role) + '</div></td><td class="small">' + (r.streak ? '<span style="color:var(--ort)">' + ic('flame') + ' ' + esc(r.streak) + '</span>' : '') + '</td><td><span class="chip">' + esc(r.level) + '</span></td><td class="xp">' + esc(r.xp) + '</td></tr>';
+        return '<tr class="' + (r.me ? 'me' : '') + '"><td class="pos">' + (i + 1) + '</td><td style="width:52px">' + avatar(r.Divisyen, r.IGN, r.foto, 42) + '</td><td><b>' + esc(r.IGN) + '</b>' + (r.me ? ' <span class="chip or">Anda</span>' : '') + '<div class="small muted">' + esc(gameName(r.Divisyen)) + ' · ' + esc(r.Role) + '</div></td><td class="small">' + (r.streak ? '<span style="color:var(--ort)">' + ic('flame') + ' ' + esc(r.streak) + '</span>' : '') + '</td><td><span class="chip">' + esc(r.level) + '</span></td><td class="xp">' + esc(r.xp) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Cara kumpul XP</h3><dl class="kv">' +
       '<dt>Latihan lulus</dt><dd>+5 hingga +15 XP (ikut latihan)</dd><dt>Sertai pertandingan</dt><dd>+20 XP</dd><dt>Juara</dt><dd>+100 XP</dd><dt>Naib johan</dt><dd>+75 XP</dd><dt>Tempat ketiga</dt><dd>+60 XP</dd><dt>Tempat keempat</dt><dd>+45 XP</dd><dt>Top 8</dt><dd>+30 XP</dd></dl></div>' +
@@ -509,6 +568,20 @@
         var on = d.stats.xp >= l.min;
         return '<div class="member"><b style="' + (on ? 'color:var(--ort)' : '') + '">' + esc(l.n) + '</b><span class="small muted">' + l.min + ' XP' + (on ? ' ' + ic('check') : '') + '</span></div>';
       }).join('') + '</div></div>';
+  }
+
+  function galleryGrid(list, admin) {
+    if (!list.length) return '<div class="empty">Belum ada gambar.</div>';
+    return '<div class="gal">' + list.map(function (g) {
+      return '<figure class="gi" data-open="' + esc(g.MediaID) + '"><img data-thumb="' + esc(g.MediaID) + '" alt="' + esc(g.Tajuk) + '">' +
+        '<figcaption><b>' + esc(g.Tajuk || g.Pertandingan || 'Gambar KAGE') + '</b>' + (g.Pertandingan ? '<span>' + esc(g.Pertandingan) + '</span>' : '') + '</figcaption>' +
+        (admin ? '<div class="gi-act"><span class="chip ' + (g.Awam === 'Ya' ? 'green' : '') + '">' + (g.Awam === 'Ya' ? 'Awam' : 'Dalaman') + '</span>' +
+          '<button class="btn dark xs" data-ged="' + esc(g.MediaID) + '" title="Edit">' + ic('edit') + '</button><button class="btn dark xs" data-gdel="' + esc(g.MediaID) + '" title="Padam">' + ic('trash') + '</button></div>' : '') +
+        '</figure>';
+    }).join('') + '</div>';
+  }
+  function sGaleri() {
+    return '<div class="sec-title" style="margin-top:0"><h2>Galeri KAGE <small>' + ST.d.galeri.length + ' gambar</small></h2></div>' + galleryGrid(ST.d.galeri, false);
   }
 
   function sKage() {
@@ -531,6 +604,8 @@
   function bindStudent(view) {
     view.onclick = async function (e) {
       var t = e.target;
+      var op = t.closest('[data-open]');
+      if (op) { var im = op.querySelector('img'); lightbox(op.dataset.open, im ? im.alt : '', im && im.src.indexOf('data:') === 0 ? im.src : ''); return; }
       var g = t.closest('[data-goto]');
       if (g) { ST.tab = g.dataset.goto; renderStudent(); return; }
       var sc = t.closest('[data-scope]');
@@ -594,8 +669,8 @@
     var pendMinat = a.penyertaan.filter(function (p) { return p.Status === 'Minat'; }).length;
     var tabs = [['ringkasan', 'Ringkasan', 'home']];
     if (isSuper()) tabs.push(['pelajar', 'Pelajar', 'users']);
-    tabs.push(['pertandingan', 'Pertandingan', 'trophy', pendMinat], ['latihan', 'Latihan', 'target', pendSS], ['pasukan', 'Pasukan', 'users'], ['sekatan', 'Sekatan', 'lock'], ['organisasi', 'Organisasi', 'flag']);
-    if (isSuper()) tabs.push(['pengguna', 'Pengguna', 'key'], ['audit', 'Audit', 'list']);
+    tabs.push(['pertandingan', 'Pertandingan', 'trophy', pendMinat], ['latihan', 'Latihan', 'target', pendSS], ['pasukan', 'Pasukan', 'users'], ['sekatan', 'Sekatan', 'lock'], ['organisasi', 'Organisasi', 'flag'], ['galeri', 'Galeri', 'image']);
+    if (isSuper()) tabs.push(['akademik', 'Akademik', 'chart'], ['pengguna', 'Pengguna', 'key'], ['audit', 'Audit', 'list']);
     root.innerHTML = '<div class="wrap"><nav class="tabs">' + tabs.map(function (t) {
       return '<button data-tab="' + t[0] + '" class="' + (ST.tab === t[0] ? 'on' : '') + '">' + ic(t[2]) + esc(t[1]) + (t[3] ? '<span class="cnt">' + t[3] + '</span>' : '') + '</button>';
     }).join('') + '</nav><main class="app" id="view"></main></div>';
@@ -603,9 +678,10 @@
       var b = e.target.closest('[data-tab]');
       if (b) { ST.tab = b.dataset.tab; renderAdmin(); }
     };
+    var onTab = root.querySelector('.tabs .on'); if (onTab && onTab.scrollIntoView) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     var view = document.getElementById('view');
-    var fn = { ringkasan: aRingkasan, pelajar: aPelajar, pertandingan: aPertandingan, latihan: aLatihan, pasukan: aEntity, sekatan: aEntity, organisasi: aEntity, pengguna: aPengguna, audit: aAudit }[ST.tab];
-    fn(view);
+    var fn = { ringkasan: aRingkasan, pelajar: aPelajar, pertandingan: aPertandingan, latihan: aLatihan, pasukan: aEntity, sekatan: aEntity, organisasi: aEntity, akademik: aAkademik, galeri: aGaleri, pengguna: aPengguna, audit: aAudit }[ST.tab];
+    Promise.resolve(fn(view)).then(function () { hydrate(view); });
   }
 
   function aRingkasan(view) {
@@ -630,7 +706,7 @@
           '<button class="btn green xs" data-pen="' + esc(p.PID) + '" data-st="Diluluskan">Lulus</button><button class="btn dark xs" data-pen="' + esc(p.PID) + '" data-st="Ditolak">Tolak</button></div></div>';
       }).join('') : '<div class="empty">Tiada permohonan baharu</div>') + '</div>' +
       '<div class="card"><h3>Ranking XP teratas</h3>' + top.map(function (s, i) {
-        return '<div class="member"><div><b>#' + (i + 1) + ' ' + esc(s.IGN) + '</b><div class="small muted">' + esc(gameName(s.Divisyen)) + ' · ' + esc(s.level) + (s.streak ? ' · streak ' + s.streak : '') + '</div></div><b style="color:var(--ort)">' + esc(s.xp) + ' XP</b></div>';
+        return '<div class="member"><div class="row" style="flex-wrap:nowrap">' + avatar(s.Divisyen, s.IGN, fotoOf(s.StudentID), 40) + '<div><b>#' + (i + 1) + ' ' + esc(s.IGN) + '</b><div class="small muted">' + esc(gameName(s.Divisyen)) + ' · ' + esc(s.level) + (s.streak ? ' · streak ' + s.streak : '') + '</div></div></div><b style="color:var(--ort)">' + esc(s.xp) + ' XP</b></div>';
       }).join('') + '</div></div>' +
       (sek.length ? '<div class="card" style="margin-top:16px"><h3>Ahli tidak layak bertanding</h3><div class="row">' + sek.map(function (s) {
         return '<span class="chip red">' + esc(s.IGN) + (s.ConsentIbuBapa !== 'Ya' ? ' · tiada kebenaran ibu bapa' : '') + '</span>';
@@ -976,6 +1052,121 @@
       }
     });
   }
+  function fotoOf(sid) {
+    var m = (ST.adm.media || []).filter(function (x) { return x.Jenis === 'Pemain' && x.RujukanID === sid; })[0];
+    return m ? m.MediaID : '';
+  }
+
+  /* ---------- Akademik (superadmin sahaja) ---------- */
+  ENT.Akademik = {
+    key: 'AKID', list: 'akademik', title: 'rekod akademik', addDefault: { Penggal: 'Penggal I' },
+    fields: [
+      { k: 'Penggal', l: 'Penggal / peperiksaan', req: 1, list: ['Penggal I', 'Penggal II', 'PPT', 'PAT', 'SPM Percubaan'] },
+      { k: 'Tajuk', l: 'Perkara', req: 1, full: 1, ph: 'cth: Lulus semua subjek teras' },
+      { k: 'Nilai', l: 'Nilai', ph: 'cth: 15' },
+      { k: 'Jumlah', l: 'Daripada (pilihan)', ph: 'cth: 22' },
+      { k: 'Susunan', l: 'Susunan', t: 'number' },
+      { k: 'Catatan', l: 'Catatan', full: 1 }
+    ],
+    cols: [['Penggal', 'Penggal'], ['Tajuk', 'Perkara', function (r) { return '<b>' + esc(r.Tajuk) + '</b>'; }], ['Nilai', 'Nilai', function (r) { return esc(r.Nilai) + (r.Jumlah ? ' / ' + esc(r.Jumlah) : ''); }], ['Catatan', 'Catatan']]
+  };
+  function aAkademik(view) {
+    var rows = ST.adm.akademik.slice().sort(function (a, b) { return a.Penggal < b.Penggal ? -1 : a.Penggal > b.Penggal ? 1 : (+a.Susunan || 99) - (+b.Susunan || 99); });
+    var groups = {};
+    rows.forEach(function (r) { (groups[r.Penggal] = groups[r.Penggal] || []).push(r); });
+    view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Akademik ahli</h2><button class="btn sm" data-add>' + ic('plus') + ' Tambah rekod</button></div>' +
+      '<p class="small muted" style="margin-top:-4px">' + ic('lock') + ' Sulit: hanya superadmin nampak bahagian ini. Tidak dipaparkan di laman awam atau kepada pelajar.</p>' +
+      (rows.length ? Object.keys(groups).map(function (g) {
+        return '<div class="sec-title"><h2>' + esc(g) + '</h2></div><div class="grid g4">' + groups[g].map(function (r) {
+          var n = parseFloat(r.Nilai), t = parseFloat(r.Jumlah);
+          var pct = t > 0 && n >= 0 ? Math.min(1, n / t) : null;
+          var C = 2 * Math.PI * 34;
+          return '<div class="card ak">' + (pct !== null ? '<svg viewBox="0 0 80 80" class="ak-ring"><circle cx="40" cy="40" r="34" stroke="var(--panel2)" stroke-width="8" fill="none"/><circle cx="40" cy="40" r="34" stroke="var(--or)" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '"/></svg>' : '') +
+            '<div class="tile"><div class="v">' + esc(r.Nilai || '—') + (r.Jumlah ? '<small class="muted" style="font-size:24px">/' + esc(r.Jumlah) + '</small>' : '') + '</div><div class="k">' + esc(r.Tajuk) + '</div>' + (r.Catatan ? '<div class="small muted">' + esc(r.Catatan) + '</div>' : '') + '</div>' +
+            '<div class="row" style="margin-top:8px"><button class="btn dark xs" data-ed="' + esc(r.AKID) + '">' + ic('edit') + '</button><button class="btn dark xs" data-del="' + esc(r.AKID) + '">' + ic('trash') + '</button></div></div>';
+        }).join('') + '</div>';
+      }).join('') : '<div class="empty">Belum ada rekod. Klik Tambah rekod, atau jalankan menu KAGE → Import sejarah dalam Sheet.</div>');
+    view.onclick = function (ev) {
+      var t = ev.target;
+      if (t.closest('[data-add]')) return editEnt('Akademik', { Penggal: 'Penggal I' });
+      var ed = t.closest('[data-ed]');
+      if (ed) return editEnt('Akademik', rows.filter(function (r) { return r.AKID === ed.dataset.ed; })[0]);
+      var dl = t.closest('[data-del]');
+      if (dl) delEnt('Akademik', dl.dataset.del, 'Padam rekod akademik ini?');
+    };
+  }
+
+  /* ---------- Galeri & foto pemain ---------- */
+  function aGaleri(view) {
+    var a = ST.adm;
+    var gal = a.media.filter(function (m) { return m.Jenis === 'Pertandingan'; });
+    var tours = a.pertandingan.slice().sort(function (x, y) { return x.TarikhMula < y.TarikhMula ? 1 : -1; });
+    var studs = a.students.filter(function (s) { return s.Status !== 'Alumni'; }).sort(function (x, y) { return x.Divisyen < y.Divisyen ? -1 : x.Divisyen > y.Divisyen ? 1 : (x.IGN > y.IGN ? 1 : -1); });
+    view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Galeri pertandingan</h2></div>' +
+      '<div class="card" style="margin-bottom:16px"><div class="form-grid">' +
+      '<label class="f">Pertandingan<select id="up-t"><option value="">— umum / tiada —</option>' + tours.map(function (t) { return '<option value="' + esc(t.TournID) + '">' + esc(t.Nama) + ' (' + esc(fmtD(t.TarikhMula)) + ')</option>'; }).join('') + '</select></label>' +
+      '<label class="f">Papar di laman awam?<select id="up-a"><option value="Tidak">Tidak (ahli sahaja)</option><option value="Ya">Ya</option></select></label>' +
+      '<label class="f full">Kapsyen<input id="up-c" maxlength="200" placeholder="cth: Skuad utama selepas final"></label></div>' +
+      '<label class="drop">' + ic('upload') + ' <span id="up-l">Pilih gambar (boleh pilih banyak sekali gus)</span><input type="file" id="up-f" accept="image/*" multiple hidden></label>' +
+      '<p class="small muted" style="margin:8px 0 0">Gambar disimpan dalam Drive kelab (persendirian). Pastikan ada kebenaran ibu bapa sebelum papar gambar pelajar di laman awam.</p></div>' +
+      galleryGrid(gal, true) +
+      '<div class="sec-title"><h2>Foto pemain <small>Dipapar dalam portal sahaja, tidak di laman awam</small></h2></div>' +
+      '<div class="grid g4">' + studs.map(function (s) {
+        var fid = fotoOf(s.StudentID);
+        return '<div class="card" style="display:flex;gap:12px;align-items:center">' + avatar(s.Divisyen, s.IGN, fid, 56) +
+          '<div style="flex:1;min-width:0"><b>' + esc(s.IGN) + '</b><div class="small muted">' + esc(gameName(s.Divisyen)) + ' · ' + esc(s.Role || '-') + '</div>' +
+          '<div class="row" style="margin-top:6px"><label class="btn dark xs" style="cursor:pointer">' + ic('upload') + (fid ? ' Tukar' : ' Foto') + '<input type="file" accept="image/*" hidden data-pfoto="' + esc(s.StudentID) + '"></label>' +
+          (fid ? '<button class="btn dark xs" data-gdel="' + esc(fid) + '" title="Buang foto">' + ic('trash') + '</button>' : '') + '</div></div></div>';
+      }).join('') + '</div>';
+
+    view.querySelector('#up-f').onchange = async function (e) {
+      var files = Array.prototype.slice.call(e.target.files || []);
+      var lab = view.querySelector('#up-l');
+      for (var i = 0; i < files.length; i++) {
+        lab.textContent = 'Memuat naik ' + (i + 1) + '/' + files.length + '...';
+        try {
+          var full = await compressImage(files[i], 1600, 0.82);
+          var thumb = await makeThumb(files[i], 480, 45000);
+          await A.call('UPLOAD_MEDIA', { jenis: 'Pertandingan', rujukan: view.querySelector('#up-t').value, awam: view.querySelector('#up-a').value, tajuk: view.querySelector('#up-c').value, full: full, thumb: thumb });
+        } catch (er) { toast(files[i].name + ': ' + er.message, true); }
+      }
+      toast(files.length + ' gambar dimuat naik'); refresh();
+    };
+    view.querySelectorAll('[data-pfoto]').forEach(function (inp) {
+      inp.onchange = async function () {
+        if (!inp.files[0]) return;
+        try {
+          var full = await compressImage(inp.files[0], 800, 0.82);
+          var thumb = await makeThumb(inp.files[0], 220, 30000);
+          await A.call('UPLOAD_MEDIA', { jenis: 'Pemain', rujukan: inp.dataset.pfoto, full: full, thumb: thumb });
+          toast('Foto pemain dikemas kini'); refresh();
+        } catch (er) { toast(er.message, true); }
+      };
+    });
+    view.onclick = async function (ev) {
+      var t = ev.target;
+      var dl = t.closest('[data-gdel]');
+      if (dl) {
+        ev.stopPropagation();
+        if (!(await confirmBox('Padam gambar ini dari Drive dan galeri?', 'Padam'))) return;
+        await busy(dl, function () { return A.call('DELETE_MEDIA', { id: dl.dataset.gdel }); });
+        toast('Dipadam'); return refresh();
+      }
+      var ed = t.closest('[data-ged]');
+      if (ed) {
+        ev.stopPropagation();
+        var g = gal.filter(function (x) { return x.MediaID === ed.dataset.ged; })[0];
+        return openForm({
+          title: 'Edit gambar', data: { Tajuk: g.Tajuk, Awam: g.Awam, RujukanID: g.RujukanID },
+          fields: [{ k: 'Tajuk', l: 'Kapsyen', full: 1 }, { k: 'RujukanID', l: 'Pertandingan', t: 'select', o: [['', '— umum —']].concat(tours.map(function (x) { return [x.TournID, x.Nama]; })) }, { k: 'Awam', l: 'Papar di laman awam?', t: 'select', o: ['Tidak', 'Ya'] }],
+          onSave: async function (v) { await A.call('UPDATE_MEDIA', { id: g.MediaID, tajuk: v.Tajuk, awam: v.Awam, rujukan: v.RujukanID }); toast('Disimpan'); await refresh(); }
+        });
+      }
+      var op = t.closest('[data-open]');
+      if (op) { var im = op.querySelector('img'); lightbox(op.dataset.open, im ? im.alt : '', im && im.src.indexOf('data:') === 0 ? im.src : ''); }
+    };
+  }
+
   async function delEnt(name, id, msg) {
     if (!(await confirmBox(msg, 'Padam'))) return;
     try { await A.call('DELETE_ENTITY', { entity: name, id: id }); toast('Dipadam'); refresh(); }

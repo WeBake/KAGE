@@ -67,6 +67,13 @@ Sejarah 2024–2025 dari portfolio boleh dimasukkan sekali klik: menu **KAGE →
 
 Jika API belum disambung, laman guna salinan sejarah portfolio dalam `assets/js/site.js`.
 
+## Galeri, foto pemain & akademik
+
+- **Galeri** (tab Galeri, admin & superadmin): muat naik banyak gambar sekali gus, pilih pertandingan & kapsyen. *Papar di laman awam = Ya* → keluar di seksyen Galeri laman awam. Fail asal masuk folder Drive `KAGE - Galeri & Foto Pemain (PERSENDIRIAN)` (tidak dikongsi); thumbnail kecil disimpan dalam tab `MediaThumb`.
+- **Foto pemain**: dalam tab Galeri, klik *Foto* pada pemain. Foto jadi avatar dalam portal (ranking, pasukan, profil). Tidak pernah keluar di laman awam.
+- **Avatar ikut game**: pemain tanpa foto dapat avatar heksagon. MLBB ungu-emas dengan lambang pedang, PUBG hijau tentera-oren dengan crosshair, eFootball hijau padang-biru dengan bola. Pemain yang ada foto pun dapat lencana game di bucu avatar.
+- **Akademik** (superadmin sahaja): rekod keputusan peperiksaan ahli. Tidak dipaparkan di laman awam atau kepada pelajar/admin.
+
 ## Gamifikasi
 
 | Aktiviti | XP |
