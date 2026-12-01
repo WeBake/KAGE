@@ -1,0 +1,86 @@
+# KAGE — Laman & Portal Kelab Alagom E-Sports
+
+Sistem untuk KAGE, SMI Al-Amin Gombak:
+
+| Bahagian | Fail | Siapa guna |
+|---|---|---|
+| Laman awam (portfolio kelab) | `index.html` | Sesiapa |
+| Portal ahli | `portal.html` | Pelajar (ID + kata laluan) |
+| Panel pengurus | `portal.html` | Admin (pengurus/jurulatih) |
+| Panel penuh + data peribadi | `portal.html` | Superadmin (guru penasihat) |
+| Backend | `apps-script/Code.js` | Google Apps Script + Google Sheet |
+| Notis privasi | `privasi.html` | Sesiapa |
+
+## Cuba dulu (mod demo)
+
+Selagi `API_URL` dalam `assets/js/config.js` kosong, portal jalan dalam **mod demo**: backend sebenar (`Code.js`) dijalankan dalam browser dengan data rekaan. Semua akaun demo guna kata laluan `kage1234`:
+
+- `KG0001` — pelajar biasa
+- `KG0006` — pelajar yang disekat
+- `PENGURUS` — admin
+- `SUPERADMIN` — superadmin
+
+## Setup sebenar (±20 minit)
+
+### 1. Google Sheet + Apps Script
+1. Cipta Google Sheet baharu dalam akaun sekolah, namakan `KAGE Database`. **Jangan share** Sheet ni dengan sesiapa, dan **jangan sesekali guna File → Share → Publish to web**.
+2. Extensions → Apps Script. Padam kod asal, tampal kandungan `apps-script/Code.js` ke dalam `Code.gs`.
+3. Project Settings (ikon gear) → tick *Show "appsscript.json"* → tampal kandungan `apps-script/appsscript.json`.
+4. Simpan, tutup tab Apps Script, refresh Sheet. Menu **KAGE** akan muncul.
+5. **KAGE → 1. Setup / baiki struktur Sheet** (kali pertama akan minta kebenaran Google — benarkan).
+6. **KAGE → 2. Cipta akaun superadmin**. Catat username & kata laluan sementara.
+
+### 2. Deploy Web App
+1. Dalam Apps Script: **Deploy → New deployment → Web app**.
+2. Execute as: **Me**. Who has access: **Anyone**.
+   (Ini perlu supaya laman boleh panggil API. Semua data tetap dilindungi login + token di server.)
+3. Salin URL yang berakhir dengan `/exec`.
+4. Tampal dalam `assets/js/config.js` → `API_URL: 'https://script.google.com/macros/s/.../exec'`.
+
+> Setiap kali ubah `Code.gs`: Deploy → Manage deployments → Edit → Version: **New version** → Deploy. URL kekal sama.
+
+### 3. Hosting laman (GitHub Pages)
+Repo → Settings → Pages → Source: branch `main`, folder `/ (root)`. Laman akan ada di `https://<akaun>.github.io/kage/`. Netlify pun boleh (drag & drop folder).
+
+### 4. Mula guna
+1. Log masuk portal sebagai superadmin → tukar kata laluan.
+2. Tab **Pelajar** → Tambah ahli. Sistem jana ID (`KG0001`…) dan kata laluan sementara. Hantar kepada pelajar melalui WhatsApp peribadi.
+3. Tab **Pengguna** → cipta akaun `admin` untuk pengurus/jurulatih (mereka tak nampak IC/telefon/emel).
+4. Isi **Organisasi**, **Pasukan**, **Latihan** mingguan dan **Pertandingan**.
+
+## Aliran kerja harian
+
+- **Latihan mingguan**: admin cipta latihan → pelajar upload SS → SS masuk folder Drive `KAGE - Hantaran Latihan (PERSENDIRIAN)` → admin klik Lulus/Tolak → pelajar dapat XP.
+- **Pertandingan**: admin cipta pertandingan (status *Dibuka*) → pelajar klik *Saya nak join* → admin sahkan dalam tab Pertandingan → Peserta → superadmin klik **CSV pendaftaran** atau **Salin untuk Google Sheet** (nama penuh, IC, tarikh lahir, umur, ID game, telefon) untuk isi borang penganjur → lepas tamat, isi Kedudukan & status *Selesai* (XP auto masuk).
+- **Sekatan**: admin tambah sekatan (akademik, disiplin, kehadiran…). Pelajar nampak sebab di portal dan butang join dikunci. Pelajar tanpa borang kebenaran ibu bapa juga auto disekat.
+
+## Gamifikasi
+
+| Aktiviti | XP |
+|---|---|
+| Latihan diluluskan | 5–15 (ikut tetapan latihan) |
+| Sertai pertandingan (status Selesai) | 20 |
+| Juara / Naib johan / Ketiga / Keempat / Top 8 | +100 / +75 / +60 / +45 / +30 |
+
+Tahap: Genin (0) → Chunin (150) → Jonin (400) → Sannin (800) → Kage (1500). Ada streak mingguan, 7 lencana dan papan ranking (paparan IGN sahaja). Nilai boleh diubah di bahagian atas `Code.js` (`PLACEMENT_XP`, `LEVELS`).
+
+## Keselamatan & PDPA (ringkas)
+
+1. Sheet tak pernah di-publish; semua akses lalu Apps Script.
+2. Kata laluan: SHA-256 + salt unik per pengguna + pepper rahsia dalam Script Properties, 300 pusingan.
+3. Session token UUID, tamat 6 jam, disemak setiap request; logout padam token di server.
+4. Peranan disemak di server. Pelajar & admin tak boleh tarik IC/telefon/emel walaupun panggil API terus.
+5. Had 8 cubaan login / 5 minit setiap ID.
+6. Output di-escape (anti-XSS); input ke Sheet & CSV dineutralkan (anti formula injection).
+7. Log audit: login, buka senarai data peribadi, eksport, padam.
+8. Hak dipadam: butang Padam pelajar buang data peribadi, akaun, sekatan & fail SS; rekod pencapaian pasukan kekal tanpa nama.
+9. Borang kebenaran ibu bapa: `docs/borang-kebenaran-ibubapa.md`.
+
+**Tanggungjawab cikgu**: simpan fail CSV eksport dengan selamat dan padam lepas guna; nyahaktif/padam data alumni dalam tempoh yang dinyatakan dalam notis privasi.
+
+## Ujian tempatan
+
+```bash
+python3 -m http.server 8000
+```
+Buka `http://localhost:8000/portal.html`.

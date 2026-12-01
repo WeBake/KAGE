@@ -1,0 +1,115 @@
+/**
+ * Data rekaan untuk MOD DEMO. Semua nama, IC dan nombor telefon di sini PALSU.
+ * Kata laluan semua akaun demo: kage1234
+ */
+(function (G) {
+  'use strict';
+  function d(offsetDays) {
+    var t = new Date(); t.setDate(t.getDate() + offsetDays);
+    return G.Utilities.formatDate(t, 'Asia/Kuala_Lumpur', 'yyyy-MM-dd');
+  }
+  function dt(offsetDays) { return d(offsetDays) + ' 21:15:00'; }
+
+  G.seedKageDemo = function () {
+    if (G.KAGE_DEMO.isSeeded()) return;
+    G.setupSheets();
+    var P = 'kage1234';
+    function user(u, role, sid, name) {
+      var salt = G.Utilities.getUuid();
+      G.upsert_('Users', { Username: u, Role: role, StudentID: sid || '', NamaPaparan: name, Salt: salt, Hash: G.hash_(P, salt), MustChange: 'Tidak', Aktif: 'Ya', LastLogin: '' });
+    }
+    user('SUPERADMIN', 'superadmin', '', 'Cikgu Penasihat');
+    user('PENGURUS', 'admin', '', 'Pengurus MLBB');
+
+    var S = [
+      ['KG0001', 'AHMAD HAZIQ BIN ROSLAN', 'MLBB', 'Hzq.Shadow', '128844551 (2201)', 'Jungler', 'Mythical Glory', '100314-10-5521', '4 Ibnu Sina'],
+      ['KG0002', 'MUHAMMAD AQIL BIN FAUZI', 'MLBB', 'AqilZz', '99231877 (3011)', 'Gold Laner', 'Mythical Honor', '100822-14-6633', '4 Ibnu Sina'],
+      ['KG0003', 'DANISH IRFAN BIN KAMAL', 'MLBB', 'Dnsh', '77120345 (2190)', 'Roamer', 'Mythic', '110105-10-7713', '3 Al-Farabi'],
+      ['KG0004', 'AMIRUL HAKIM BIN SAIFUL', 'MLBB', 'MirulGG', '65432111 (2042)', 'Mid Laner', 'Mythical Glory', '100611-08-5511', '4 Al-Khawarizmi'],
+      ['KG0005', 'ARIF ZUHAIR BIN NORDIN', 'MLBB', 'ZhrXP', '81234567 (3122)', 'EXP Laner', 'Legend', '110920-10-6617', '3 Al-Farabi'],
+      ['KG0006', 'FAIZ IKHWAN BIN HAMDAN', 'MLBB', 'Ikhwan.Yuu', '55443322 (2001)', 'Roamer', 'Epic', '120203-10-5531', '2 Ibnu Battutah'],
+      ['KG0007', 'HARRIS DANIAL BIN AZMAN', 'MLBB', 'HrsDnl', '44112233 (2311)', 'Jungler', 'Mythic', '110416-14-5579', '3 Ibnu Rusyd'],
+      ['KG0008', 'IMAN NAQIUDDIN BIN AZHAR', 'MLBB', 'Naqi', '99887766 (2133)', 'Gold Laner', 'Legend', '120715-10-6659', '2 Ibnu Battutah'],
+      ['KG0009', 'LUQMAN HAKIMI BIN SULAIMAN', 'MLBB', 'LqmnHkm', '66554433 (2077)', 'Mid Laner', 'Mythic', '110228-08-5545', '3 Ibnu Rusyd'],
+      ['KG0010', 'NAJMI ADLI BIN RAHIM', 'MLBB', 'Najmi', '11223344 (2401)', 'EXP Laner', 'Mythical Honor', '100930-10-5587', '4 Al-Khawarizmi'],
+      ['KG0011', 'RAYYAN HAFIY BIN ZULKIFLI', 'PUBG', 'RYNx', '5123456789', 'IGL (In-Game Leader)', 'Ace', '100205-10-5591', '4 Ibnu Sina'],
+      ['KG0012', 'SYAHMI ARIF BIN ISMAIL', 'PUBG', 'SyhmSniper', '5198765432', 'Sniper', 'Crown', '110517-14-5603', '3 Al-Farabi'],
+      ['KG0013', 'UMAR FARIS BIN HASSAN', 'PUBG', 'UmrFrs', '5133344455', 'Fragger / Assaulter', 'Ace Master', '100808-10-5619', '4 Ibnu Sina'],
+      ['KG0014', 'ZAFRAN IZZAT BIN MOKHTAR', 'PUBG', 'Zfrn', '5177788899', 'Support', 'Diamond', '120111-10-5625', '2 Ibnu Battutah'],
+      ['KG0015', 'ADAM MUQRI BIN YUSOF', 'EFOOTBALL', 'AdamMQ', '8821-4410-2201', 'Quick Counter', 'Division 2', '110302-10-5637', '3 Ibnu Rusyd'],
+      ['KG0016', 'HAZIM AIMAN BIN RIDZUAN', 'EFOOTBALL', 'HzmFC', '8821-5521-3302', 'Possession Game', 'Division 3', '120419-14-5649', '2 Ibnu Battutah']
+    ];
+    S.forEach(function (r, i) {
+      G.upsert_('Pelajar', {
+        StudentID: r[0], NamaPenuh: r[1], Divisyen: r[2], IGN: r[3], GameID: r[4], Role: r[5], RankTertinggi: r[6], IC: r[7], Kelas: r[8],
+        TelPelajar: '011-0000 00' + ('0' + i).slice(-2), TelIbuBapa: '012-0000 00' + ('0' + i).slice(-2), Email: r[0].toLowerCase() + '@contoh.edu.my',
+        Status: 'Aktif', ConsentIbuBapa: r[0] === 'KG0008' ? 'Tidak' : 'Ya', TarikhConsent: r[0] === 'KG0008' ? '' : '2026-01-15', TarikhDaftar: '2026-01-10', Catatan: ''
+      });
+      user(r[0], 'pelajar', r[0], r[3]);
+    });
+
+    var T = [
+      ['T-MEL24', 'Malaysia E-Sports League (MEL) KL 2024', 'MLBB', 'Rasmi', '2024-08-10', 'Selesai'],
+      ['T-GEMPAK1', 'GAME MLBB Piala KAGE (GEMPAK S1)', 'MLBB', 'Anjuran KAGE', '2024-11-13', 'Selesai'],
+      ['T-UKHWAH', 'MLBB Ukhuwah (Masjid Usamah)', 'MLBB', 'Terbuka', '2025-02-09', 'Selesai'],
+      ['T-OEC', 'OEC Cup S1', 'MLBB', 'Terbuka', '2025-08-31', 'Selesai'],
+      ['T-SFC', 'Selangor Future Cup (MSN Selangor x SRG)', 'MLBB', 'Rasmi', '2025-12-20', 'Selesai'],
+      ['T-MSSD', 'Kejohanan E-Sukan MSSD Gombak 2026', 'MLBB', 'Rasmi', d(18), 'Dibuka'],
+      ['T-PUBGOPEN', 'PUBGM Campus Clash Open', 'PUBG', 'Terbuka', d(25), 'Dibuka'],
+      ['T-EFC', 'eFootball Schools Cup Selangor', 'EFOOTBALL', 'Terbuka', d(32), 'Dibuka'],
+      ['T-GEMPAK3', 'GAME MLBB Piala KAGE (GEMPAK S3)', 'SEMUA', 'Anjuran KAGE', d(60), 'Ditutup']
+    ];
+    T.forEach(function (r) {
+      G.upsert_('Pertandingan', {
+        TournID: r[0], Nama: r[1], Divisyen: r[2], Jenis: r[3], TarikhMula: r[4], TarikhTutup: r[5] === 'Dibuka' ? d(10) : '',
+        Lokasi: r[3] === 'Rasmi' ? 'Kuala Lumpur' : 'Atas talian', Yuran: r[3] === 'Terbuka' ? 'RM30 / pasukan' : 'Percuma',
+        Hadiah: 'RM1,000 + sijil', Pautan: '', Status: r[5], Keterangan: 'Format BO3 kumpulan, BO5 akhir.', Awam: 'Ya', SlotMaks: '10'
+      });
+    });
+
+    function pen(t, sid, st, ked, skor, pas) {
+      G.upsert_('Penyertaan', { PID: G.newId_('P'), TournID: t, StudentID: sid, Pasukan: pas || 'KAGE A', Status: st, Kedudukan: ked || '', Skor: skor || '', Catatan: '', TarikhMohon: '2025-01-01 10:00:00' });
+    }
+    ['KG0001', 'KG0002', 'KG0004', 'KG0010', 'KG0003'].forEach(function (s) { pen('T-MEL24', s, 'Selesai', 'Tempat Keempat', '4/32'); });
+    ['KG0001', 'KG0002', 'KG0004', 'KG0010', 'KG0005'].forEach(function (s) { pen('T-GEMPAK1', s, 'Selesai', 'Juara', '1/21'); });
+    ['KG0003', 'KG0007', 'KG0009', 'KG0005', 'KG0006'].forEach(function (s) { pen('T-UKHWAH', s, 'Selesai', 'Tempat Keempat', '4/8', 'KAGE B'); });
+    ['KG0001', 'KG0002', 'KG0004', 'KG0009', 'KG0003'].forEach(function (s) { pen('T-OEC', s, 'Selesai', 'Tempat Ketiga', '3'); });
+    ['KG0001', 'KG0010', 'KG0004', 'KG0007', 'KG0003'].forEach(function (s) { pen('T-SFC', s, 'Selesai', 'Tempat Keempat', '4/16'); });
+    pen('T-MSSD', 'KG0002', 'Minat'); pen('T-MSSD', 'KG0007', 'Minat'); pen('T-MSSD', 'KG0004', 'Diluluskan');
+    pen('T-PUBGOPEN', 'KG0011', 'Diluluskan', '', '', 'KAGE PUBG');
+
+    var L = [
+      ['L-W48', 'MLBB', 'Minggu 48', 'Ranked push: 5 game role utama', 'Main 5 ranked match guna role utama. Hantar SS skrin "Match History" yang tunjuk keputusan.', d(5), 10],
+      ['L-W47', 'MLBB', 'Minggu 47', 'Drill rotation: Turtle & Lord', 'Custom 5v5 bersama pasukan. SS papan skor akhir + nota satu pengajaran.', d(-2), 15],
+      ['L-W46', 'MLBB', 'Minggu 46', 'Hero pool: kuasai 3 hero', 'Main 3 classic dengan 3 hero berbeza dalam role anda. SS statistik hero.', d(-9), 10],
+      ['L-W45', 'MLBB', 'Minggu 45', 'Review replay perlawanan', 'Tonton replay perlawanan terakhir, SS momen penting & tulis 2 kesilapan.', d(-16), 10],
+      ['L-P48', 'PUBG', 'Minggu 48', 'TDM aim training', 'Main 5 TDM, SS keputusan dengan K/D.', d(5), 10],
+      ['L-E48', 'EFOOTBALL', 'Minggu 48', 'Division match x5', 'Main 5 perlawanan Division. SS keputusan.', d(5), 10],
+      ['L-S48', 'SEMUA', 'Minggu 48', 'Latihan spiritual: Quran 2 muka surat sehari', 'SS rekod bacaan / jadual tilawah minggu ini.', d(5), 5]
+    ];
+    L.forEach(function (r) { G.upsert_('Latihan', { LatihanID: r[0], Divisyen: r[1], Minggu: r[2], Tajuk: r[3], Arahan: r[4], TarikhAkhir: r[5], XP: String(r[6]) }); });
+
+    function hs(l, sid, st, ago) {
+      G.upsert_('Hantaran', { HID: G.newId_('H'), LatihanID: l, StudentID: sid, FileID: 'demo-file', Catatan: '', Status: st, TarikhHantar: dt(-ago), DisemakOleh: st === 'Menunggu' ? '' : 'PENGURUS', KomenJurulatih: st === 'Lulus' ? 'Mantap, teruskan.' : '' });
+    }
+    ['KG0001', 'KG0002', 'KG0004', 'KG0009', 'KG0003', 'KG0007'].forEach(function (s, i) {
+      hs('L-W45', s, 'Lulus', 16); hs('L-W46', s, 'Lulus', 9);
+      if (i < 4) hs('L-W47', s, 'Lulus', 3);
+    });
+    hs('L-W48', 'KG0002', 'Menunggu', 0); hs('L-W48', 'KG0009', 'Menunggu', 0); hs('L-W47', 'KG0005', 'Ditolak', 3);
+    hs('L-P48', 'KG0011', 'Menunggu', 0);
+
+    G.upsert_('Pasukan', { TeamID: 'PS-UTAMA', Divisyen: 'MLBB', NamaPasukan: 'KAGE Skuad Utama', Jenis: 'Skuad Utama', Ahli: 'KG0001,KG0002,KG0003,KG0004,KG0010', Catatan: 'Latihan intensif Sabtu 8-10 pagi' });
+    G.upsert_('Pasukan', { TeamID: 'PS-RISING', Divisyen: 'MLBB', NamaPasukan: 'KAGE Rising', Jenis: 'Pasukan Dalaman', Ahli: 'KG0005,KG0006,KG0007,KG0008,KG0009', Catatan: '' });
+    G.upsert_('Pasukan', { TeamID: 'PS-PUBG', Divisyen: 'PUBG', NamaPasukan: 'KAGE Squad PUBG', Jenis: 'Skuad Utama', Ahli: 'KG0011,KG0012,KG0013,KG0014', Catatan: '' });
+    G.upsert_('Pasukan', { TeamID: 'PS-EF', Divisyen: 'EFOOTBALL', NamaPasukan: 'KAGE eFootball', Jenis: 'Pasukan Dalaman', Ahli: 'KG0015,KG0016', Catatan: '' });
+
+    G.upsert_('Sekatan', { SID: 'S-DEMO1', StudentID: 'KG0006', Kategori: 'Akademik (bawah gred D subjek teras)', Sebab: 'Peperiksaan Penggal: Matematik gred E. Sekatan ditarik selepas ujian pemulihan.', TarikhMula: d(-20), TarikhTamat: d(40), Aktif: 'Ya', DitetapkanOleh: 'SUPERADMIN' });
+
+    var O = [['Penasihat', 'Ust Wan Muhammad Taufiq', 'SEMUA', 1], ['Pengerusi', 'Hzq.Shadow', 'SEMUA', 2], ['Setiausaha/Bendahari', 'MirulGG', 'SEMUA', 3], ['Media', 'Najmi', 'SEMUA', 4],
+      ['Pengurus MLBB', 'AqilZz', 'MLBB', 5], ['Pengurus PUBG', 'RYNx', 'PUBG', 6], ['Pengurus eFootball', 'AdamMQ', 'EFOOTBALL', 7]];
+    O.forEach(function (r, i) { G.upsert_('Organisasi', { OID: 'O' + i, Jawatan: r[0], Nama: r[1], Divisyen: r[2], Susunan: String(r[3]) }); });
+
+    G.KAGE_DEMO.markSeeded();
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

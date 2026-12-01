@@ -1,0 +1,59 @@
+/** Lapisan panggilan API (Apps Script sebenar atau mod demo). */
+(function () {
+  'use strict';
+  var C = window.KAGE_CONFIG;
+  var params = new URLSearchParams(location.search);
+  var demo = !C.API_URL || params.has('demo');
+  var demoReady = null;
+
+  function store(k, v) {
+    try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { /* abaikan */ }
+  }
+  function read(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+
+  function loadScript(src) {
+    return new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = src; s.onload = res; s.onerror = function () { rej(new Error('Gagal muat ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+  function ensureDemo() {
+    if (!demoReady) {
+      demoReady = loadScript('assets/js/demo/shim.js')
+        .then(function () { return loadScript('apps-script/Code.js'); })
+        .then(function () { return loadScript('assets/js/demo/seed.js'); })
+        .then(function () { window.seedKageDemo(); });
+    }
+    return demoReady;
+  }
+
+  async function call(action, payload) {
+    var body = Object.assign({}, payload || {}, { action: action, token: read('kage_token') });
+    var res;
+    if (demo) {
+      await ensureDemo();
+      await new Promise(function (r) { setTimeout(r, 120); });
+      res = window.KAGE_DEMO.call(body);
+    } else {
+      var r = await fetch(C.API_URL, { method: 'POST', body: JSON.stringify(body) }); // text/plain: tiada preflight CORS
+      if (!r.ok) throw new Error('Rangkaian bermasalah (' + r.status + ')');
+      res = await r.json();
+    }
+    if (!res.ok) {
+      if (/^Unauthorized/.test(res.error) && action !== 'LOGIN') {
+        clear();
+        window.dispatchEvent(new CustomEvent('kage:logout', { detail: res.error }));
+      }
+      throw new Error(res.error);
+    }
+    return res.data;
+  }
+
+  function setSession(d) { store('kage_token', d.token); store('kage_role', d.role); store('kage_name', d.name); }
+  function clear() { store('kage_token', null); store('kage_role', null); store('kage_name', null); }
+  function session() { return { token: read('kage_token'), role: read('kage_role'), name: read('kage_name') }; }
+  function resetDemo() { if (window.KAGE_DEMO) window.KAGE_DEMO.reset(); else { try { localStorage.removeItem('kage_demo_db_v2'); } catch (e) { /* abaikan */ } } clear(); }
+
+  window.KAGE_API = { call: call, demo: demo, setSession: setSession, clear: clear, session: session, resetDemo: resetDemo };
+})();
