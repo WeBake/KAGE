@@ -152,7 +152,7 @@ var ACTIONS = {
 
 function apiHandle(body) {
   body = body || {};
-  _settingsCache = null;
+  _settingsCache = null; _mem = {}; _ver = null;
   var def = ACTIONS[body.action];
   if (!def) throw new Error('Tindakan tidak sah');
   var session = null;
@@ -168,6 +168,9 @@ function apiHandle(body) {
 
 /* ============================== SETUP (menu Sheet) ============================== */
 
+/** Edit manual dalam Sheet: buang cache supaya portal nampak perubahan serta-merta. */
+function onEdit(e) { try { bumpCache_(); } catch (x) { /* abaikan */ } }
+
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('KAGE')
     .addItem('1. Setup / baiki struktur Sheet', 'setupSheets')
@@ -177,11 +180,18 @@ function onOpen() {
     .addItem('Import sejarah pertandingan (portfolio 2024-2025)', 'importPortfolioHistory')
     .addSeparator()
     .addItem('Aktifkan pembersihan data automatik (harian)', 'installPurgeTrigger')
+    .addItem('Segarkan cache portal (lepas padam/susun baris manual)', 'refreshCacheMenu')
     .addToUi();
+}
+
+function refreshCacheMenu() {
+  bumpCache_();
+  try { SpreadsheetApp.getUi().alert('Cache portal dikosongkan. Portal akan baca data terkini.'); } catch (e) { /* tiada UI */ }
 }
 
 function setupSheets() {
   Object.keys(SHEETS).forEach(function (n) { sh_(n); });
+  bumpCache_();
   var p = PropertiesService.getScriptProperties();
   if (!p.getProperty('PEPPER')) p.setProperty('PEPPER', Utilities.getUuid() + Utilities.getUuid());
   try { SpreadsheetApp.getUi().alert('Struktur Sheet KAGE sedia. Seterusnya: cipta akaun superadmin.'); } catch (e) { /* tiada UI */ }
@@ -275,10 +285,56 @@ function sh_(name) {
   return s;
 }
 
-function table_(name) {
-  var s = sh_(name);
+/* ---------- Cache data Sheet ----------
+ * 1) Memo dalam satu request: setiap tab Sheet dibaca sekali sahaja.
+ * 2) CacheService antara request: data tab disimpan (pelayan Google, persendirian) dengan
+ *    nombor versi global. Sebarang tulisan (upsert/padam/import/edit manual dalam Sheet)
+ *    menukar versi, jadi data lama tidak digunakan lagi.
+ * Tulisan sentiasa baca terus dari Sheet (fresh) supaya nombor baris tepat. */
+var NO_CACHE = { Users: 1, Audit: 1, MediaThumb: 1 };
+var CACHE_TTL = 15 * 60, CHUNK = 30000; // 15 minit: had maksimum data lama jika baris dipadam/disusun terus dalam Sheet
+var _mem = {}, _ss = null, _ver = null;
+function ss_() { return _ss || (_ss = SpreadsheetApp.getActive()); }
+function cacheVer_() {
+  if (_ver) return _ver;
+  var c = CacheService.getScriptCache();
+  _ver = c.get('data_ver');
+  if (!_ver) { _ver = String(Date.now()); c.put('data_ver', _ver, CACHE_TTL); }
+  return _ver;
+}
+/** Panggil selepas data berubah. */
+function bumpCache_() {
+  _mem = {};
+  _ver = String(Date.now()) + Math.floor(Math.random() * 1000);
+  try { CacheService.getScriptCache().put('data_ver', _ver, CACHE_TTL); } catch (e) { /* abaikan */ }
+}
+function cacheGet_(name) {
+  try {
+    var c = CacheService.getScriptCache(), base = 'tb_' + cacheVer_() + '_' + name;
+    var n = Number(c.get(base));
+    if (!n) return null;
+    var keys = [];
+    for (var i = 0; i < n; i++) keys.push(base + '_' + i);
+    var got = c.getAll(keys), str = '';
+    for (var j = 0; j < n; j++) { if (got[keys[j]] === undefined) return null; str += got[keys[j]]; }
+    return str;
+  } catch (e) { return null; }
+}
+function cachePut_(name, str) {
+  try {
+    var base = 'tb_' + cacheVer_() + '_' + name, o = {}, n = Math.max(1, Math.ceil(str.length / CHUNK));
+    for (var i = 0; i < n; i++) o[base + '_' + i] = str.slice(i * CHUNK, (i + 1) * CHUNK);
+    var c = CacheService.getScriptCache();
+    c.putAll(o, CACHE_TTL);
+    c.put(base, String(n), CACHE_TTL);
+  } catch (e) { /* cache penuh/terlalu besar: abaikan, baca terus dari Sheet */ }
+}
+
+function readTable_(name) {
+  var s = ss_().getSheetByName(name) || sh_(name);
   var v = s.getDataRange().getValues();
   var head = v[0].map(String);
+  if (SHEETS[name].some(function (c) { return head.indexOf(c) < 0; })) { s = sh_(name); v = s.getDataRange().getValues(); head = v[0].map(String); }
   var key = SHEETS[name][0];
   var rows = [];
   for (var i = 1; i < v.length; i++) {
@@ -293,6 +349,22 @@ function table_(name) {
   return { s: s, head: head, rows: rows };
 }
 
+/** fresh = true: baca terus dari Sheet (untuk tulisan). Selainnya guna memo/cache.
+ *  Setiap panggilan pulangkan objek baris baharu (selamat diubah oleh pemanggil). */
+function table_(name, fresh) {
+  if (fresh) { var t = readTable_(name); delete _mem[name]; return t; }
+  var str = _mem[name];
+  if (str === undefined && !NO_CACHE[name]) str = cacheGet_(name);
+  if (str === undefined || str === null) {
+    var t2 = readTable_(name);
+    str = JSON.stringify({ h: t2.head, r: t2.rows });
+    if (!NO_CACHE[name]) cachePut_(name, str);
+  }
+  _mem[name] = str;
+  var o = JSON.parse(str);
+  return { head: o.h, rows: o.r };
+}
+
 function rows_(name) { return table_(name).rows; }
 
 var LONG_CELL = { MediaThumb: 49000, Sesi: 30000 };
@@ -303,7 +375,7 @@ function clean_(v, max) {
 }
 
 function upsert_(name, obj) {
-  var t = table_(name);
+  var t = table_(name, true);
   var key = SHEETS[name][0];
   var row = null;
   for (var i = 0; i < t.rows.length; i++) if (t.rows[i][key] === String(obj[key])) { row = t.rows[i]; break; }
@@ -312,14 +384,16 @@ function upsert_(name, obj) {
   });
   if (row) t.s.getRange(row._row, 1, 1, vals.length).setValues([vals]);
   else t.s.appendRow(vals);
+  if (!NO_CACHE[name]) bumpCache_(); else delete _mem[name];
 }
 
 function deleteWhere_(name, pred) {
-  var t = table_(name);
+  var t = table_(name, true);
   var n = 0;
   for (var i = t.rows.length - 1; i >= 0; i--) {
     if (pred(t.rows[i])) { t.s.deleteRow(t.rows[i]._row); n++; }
   }
+  if (n) { if (!NO_CACHE[name]) bumpCache_(); else delete _mem[name]; }
   return n;
 }
 
@@ -1596,6 +1670,7 @@ function importStudents_(b, s) {
   if (pRows.length) {
     ps.getRange(ps.getLastRow() + 1, 1, pRows.length, pHead.length).setValues(pRows);
     us.getRange(us.getLastRow() + 1, 1, uRows.length, uHead.length).setValues(uRows);
+    bumpCache_();
   }
   audit_(s.u, 'IMPORT_STUDENTS', pRows.length + ' berjaya, ' + (results.length - pRows.length) + ' gagal');
   return { dryRun: false, results: results, ok: pRows.length, gagal: results.length - pRows.length };
@@ -1867,7 +1942,7 @@ function saveScrim_(b, s) {
     var row = { SSID: newId_('X'), ScrimID: o.ScrimID, StudentID: r.StudentID, Pihak: r.Pihak, Hero: String(r.Hero || '').slice(0, 40), K: r.K, D: r.D, A: r.A, MVP: r.MVP === 'Ya' ? 'Ya' : 'Tidak' };
     return head.map(function (h) { return clean_(row[h] === undefined ? '' : row[h]); });
   });
-  if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, head.length).setValues(out);
+  if (out.length) { sh.getRange(sh.getLastRow() + 1, 1, out.length, head.length).setValues(out); bumpCache_(); }
   audit_(s.u, 'SAVE_SCRIM', o.ScrimID + ' ' + o.PasukanA + ' ' + o.SkorA + '-' + o.SkorB + ' ' + o.PasukanB);
   return { ScrimID: o.ScrimID };
 }

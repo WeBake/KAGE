@@ -33,7 +33,15 @@
     return demoReady;
   }
 
+  // Cache memori ringkas untuk bacaan tab admin (60 saat). Dikosongkan bila ada tulisan.
+  var MEMO = { TEAMS_OVERVIEW: 1, SCRIMS: 1, SESSIONS: 1, FINANCE: 1, PDPA_STATUS: 1, GET_SETTINGS: 1, EXAMS: 1, USERS: 1, AUDIT: 1, APPLICATIONS: 1 };
+  var memo = {}, MEMO_MS = 60000;
+  var WRITES = /^(SUBMIT|SET|ACCEPT|DELETE|SAVE|PROMOTE|UPLOAD|UPDATE|CHANGE|JOIN|CANCEL|CHECK|CAPTAIN|TEAMS_SETUP|TEAM_SET|SESSION_TEAMS|PURGE|ADD|REVIEW|IMPORT|RESET|LOGIN|LOGOUT)/;
+
   async function call(action, payload) {
+    var mk = MEMO[action] ? action + JSON.stringify(payload || {}) : null;
+    if (mk && memo[mk] && Date.now() - memo[mk].t < MEMO_MS) return memo[mk].d;
+    if (WRITES.test(action)) memo = {};
     var body = Object.assign({}, payload || {}, { action: action, token: read('kage_token') });
     var res;
     if (demo) {
@@ -52,13 +60,17 @@
       }
       throw new Error(res.error);
     }
+    if (mk) memo[mk] = { t: Date.now(), d: res.data };
     return res.data;
   }
 
   function setSession(d) { store('kage_token', d.token); store('kage_role', d.role); store('kage_name', d.name); }
-  function clear() { store('kage_token', null); store('kage_role', null); store('kage_name', null); }
+  function clear() { store('kage_token', null); store('kage_role', null); store('kage_name', null); store('kage_dash', null); memo = {}; }
+  // Dashboard pelajar terakhir (sessionStorage tab ini sahaja, dibuang bila log keluar) untuk paparan segera
+  function lastDash() { try { var o = JSON.parse(read('kage_dash') || 'null'); return o && o.t === read('kage_token') ? o.d : null; } catch (e) { return null; } }
+  function saveDash(d) { try { store('kage_dash', JSON.stringify({ t: read('kage_token'), d: d })); } catch (e) { store('kage_dash', null); } }
   function session() { return { token: read('kage_token'), role: read('kage_role'), name: read('kage_name') }; }
   function resetDemo() { if (window.KAGE_DEMO) window.KAGE_DEMO.reset(); else { try { localStorage.removeItem('kage_demo_db_v10'); } catch (e) { /* abaikan */ } } clear(); }
 
-  window.KAGE_API = { call: call, demo: demo, setSession: setSession, clear: clear, session: session, resetDemo: resetDemo };
+  window.KAGE_API = { call: call, demo: demo, setSession: setSession, clear: clear, session: session, resetDemo: resetDemo, lastDash: lastDash, saveDash: saveDash };
 })();

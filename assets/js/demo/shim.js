@@ -80,7 +80,10 @@
           return e.v;
         },
         put: function (k, v, ttl) { db.cache[k] = { v: String(v), exp: Date.now() + (ttl || 600) * 1000 }; save(); },
-        remove: function (k) { delete db.cache[k]; save(); }
+        remove: function (k) { delete db.cache[k]; save(); },
+        getAll: function (ks) { var self = this, o = {}; ks.forEach(function (k) { var v = self.get(k); if (v !== null) o[k] = v; }); return o; },
+        putAll: function (o, ttl) { Object.keys(o).forEach(function (k) { db.cache[k] = { v: String(o[k]), exp: Date.now() + (ttl || 600) * 1000 }; }); save(); },
+        removeAll: function (ks) { ks.forEach(function (k) { delete db.cache[k]; }); save(); }
       };
     }
   };

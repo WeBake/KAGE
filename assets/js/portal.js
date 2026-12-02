@@ -49,7 +49,21 @@
   }
   function startOf(dateStr) { return new Date(String(dateStr).slice(0, 10) + 'T08:00:00+08:00'); }
   function safeUrl(u) { return /^https:\/\/[^\s"'<>]+$/i.test(String(u || '')) ? String(u) : ''; }
-  function spinner() { return '<div class="spin"></div>'; }
+  /* Loader: logo berdenyut + mesej ikut masa menunggu (Apps Script kadang lambat bila "sejuk") */
+  var LOAD_MSG = [[0, 'Memuatkan data'], [3, 'Menghubungi pelayan Google'], [7, 'Pelayan sedang bangun. Kali pertama hari ini biasanya ambil 10–15 saat'], [20, 'Masih memuatkan. Kalau terlalu lama, semak internet dan muat semula halaman']];
+  function spinner(big) {
+    return '<div class="loader' + (big ? ' big' : '') + '" data-t="' + Date.now() + '"><div class="lg"><img src="assets/img/kage-logo.png" alt=""><i></i><i></i></div>' +
+      '<div class="lbar"><b></b></div><p>' + LOAD_MSG[0][1] + '<span class="dots"></span></p></div>';
+  }
+  setInterval(function () {
+    document.querySelectorAll('.loader').forEach(function (el) {
+      var sec = (Date.now() - Number(el.getAttribute('data-t'))) / 1000, msg = LOAD_MSG[0][1];
+      LOAD_MSG.forEach(function (m) { if (sec >= m[0]) msg = m[1]; });
+      var p = el.querySelector('p');
+      if (p.firstChild.nodeValue !== msg) p.firstChild.nodeValue = msg;
+      el.classList.toggle('slow', sec >= 7);
+    });
+  }, 500);
   function gameName(d) { return CFG.GAMES[d] ? CFG.GAMES[d].short : (d === 'SEMUA' ? 'Semua divisyen' : d); }
   function divOpts(withAll) { return (withAll ? [['SEMUA', 'Semua divisyen']] : []).concat(Object.keys(CFG.GAMES).map(function (k) { return [k, CFG.GAMES[k].nama]; })); }
   function jenisChip(j) {
@@ -497,11 +511,27 @@
   ];
 
   async function loadStudent(keepTab) {
-    if (!keepTab) root.innerHTML = spinner();
-    try { ST.d = await A.call('DASHBOARD'); }
-    catch (e) { if (ST.role) root.innerHTML = '<div class="wrap"><div class="empty" style="margin-top:30px">' + esc(e.message) + '</div></div>'; return; }
+    // Papar data terakhir serta-merta (jika ada), kemudian segarkan di belakang
+    var cached = !keepTab && !ST.d ? A.lastDash() : null;
+    if (cached) { ST.d = cached; ST.tab = ST.tab || 'utama'; renderStudent(); showSync(true); }
+    else if (!keepTab) root.innerHTML = spinner(true);
+    var fresh;
+    try { fresh = await A.call('DASHBOARD'); }
+    catch (e) { showSync(false); if (!cached && ST.role) root.innerHTML = '<div class="wrap"><div class="empty" style="margin-top:30px">' + esc(e.message) + '</div></div>'; return; }
+    A.saveDash(fresh);
+    showSync(false);
+    var same = cached && JSON.stringify(cached) === JSON.stringify(fresh);
+    ST.d = fresh;
     ST.tab = ST.tab || 'utama';
-    renderStudent();
+    if (same) return;
+    // jangan ganggu pelajar yang sedang menaip / pilih fail / buka modal: data dikemas kini, paparan pada klik seterusnya
+    var busyNow = cached && (document.querySelector('.modal') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && root.contains(document.activeElement)) || root.querySelector('.up img'));
+    if (!busyNow) { var y = window.scrollY; renderStudent(); window.scrollTo(0, y); }
+  }
+  function showSync(on) {
+    var el = document.getElementById('kage-sync');
+    if (on && !el) { el = document.createElement('div'); el.id = 'kage-sync'; el.className = 'sync'; el.innerHTML = '<i></i> Menyegarkan data'; document.body.appendChild(el); }
+    else if (!on && el) el.remove();
   }
 
   function renderStudent() {
@@ -925,7 +955,7 @@
 
   /* ============================== ADMIN ============================== */
   async function loadAdmin(keepTab) {
-    if (!keepTab) root.innerHTML = spinner();
+    if (!keepTab) root.innerHTML = spinner(true);
     try { ST.adm = await A.call('ADMIN_DATA'); }
     catch (e) { if (ST.role) root.innerHTML = '<div class="wrap"><div class="empty" style="margin-top:30px">' + esc(e.message) + '</div></div>'; return; }
     ST.tab = ST.tab || 'ringkasan';

@@ -190,6 +190,13 @@ Pelajar boleh kemas kini **IGN** dan **rank tertinggi** sendiri (butang **Profil
 
 Tahap: Genin (0) → Chunin (150) → Jonin (400) → Sannin (800) → Kage (1500). Ada streak mingguan, 7 lencana dan papan ranking (paparan IGN sahaja). Nilai boleh diubah di bahagian atas `Code.js` (`PLACEMENT_XP`, `LEVELS`).
 
+## Kelajuan portal
+
+- **Cache pelayan:** data setiap tab Sheet disimpan dalam CacheService (dalam akaun Google kelab, tidak awam) selama 15 minit. Sebarang perubahan melalui portal atau edit terus dalam Sheet mengosongkan cache serta-merta.
+- Jika cikgu **padam atau susun baris** terus dalam Sheet, guna menu **KAGE → Segarkan cache portal** (atau tunggu 15 minit).
+- **Paparan segera:** pelajar nampak dashboard terakhir serta-merta bila muat semula, sambil data terkini dimuat di belakang. Disimpan dalam sessionStorage tab itu sahaja dan dibuang bila log keluar.
+- Bacaan pertama selepas lama tiada pengguna masih boleh ambil 5–15 saat. Itu masa Google "bangunkan" Apps Script, bukan sistem KAGE.
+
 ## Keselamatan & PDPA (ringkas)
 
 1. Sheet tak pernah di-publish; semua akses lalu Apps Script.
