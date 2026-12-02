@@ -1989,7 +1989,7 @@
             { k: 'IC', l: 'No. IC (untuk pendaftaran pertandingan)', ph: 'boleh diisi kemudian' },
             { k: 'Tingkatan', l: 'Tingkatan', t: 'select', o: ['1', '2', '3', '4', '5'] },
             { k: 'Kelas', l: 'Kelas' },
-            { k: 'ConsentIbuBapa', l: 'Borang kebenaran ibu bapa diterima?', t: 'select', o: [['Tidak', 'Belum'], ['Ya', 'Ya']] },
+            { k: 'ConsentIbuBapa', l: 'Borang persetujuan data (PDPA) ibu bapa diterima?', t: 'select', o: [['Tidak', 'Belum'], ['Ya', 'Ya']] },
             { k: 'Emel', l: y.Email ? 'Hantar emel makluman kepada ' + y.Email + '?' : 'Emel makluman (tiada emel pemohon)', t: 'select', full: 1, o: y.Email ? [['Ya', 'Ya, hantar (ID & pautan portal, tanpa kata laluan)'], ['Tidak', 'Tidak']] : [['Tidak', 'Tiada emel']] }
           ],
           onSave: async function (v) {

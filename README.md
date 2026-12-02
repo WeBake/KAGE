@@ -222,7 +222,9 @@ Tahap: Genin (0) → Chunin (150) → Jonin (400) → Sannin (800) → Kage (150
 6. Output di-escape (anti-XSS); input ke Sheet & CSV dineutralkan (anti formula injection).
 7. Log audit: login, buka senarai data peribadi, eksport, padam.
 8. Hak dipadam: butang Padam pelajar buang data peribadi, akaun, sekatan & fail SS; rekod pencapaian pasukan kekal tanpa nama.
-9. Borang kebenaran ibu bapa: `docs/borang-kebenaran-ibubapa.md`.
+9. Borang ibu bapa (dua borang berasingan):
+   - `docs/borang-persetujuan-data-pdpa.md`: persetujuan simpan data, diisi sekali semasa masuk kelab.
+   - `docs/borang-kebenaran-pertandingan.md`: kebenaran sertai pertandingan, diisi setiap pertandingan.
 
 **Tanggungjawab cikgu**: simpan fail CSV eksport dengan selamat dan padam lepas guna; nyahaktif/padam data alumni dalam tempoh yang dinyatakan dalam notis privasi.
 
