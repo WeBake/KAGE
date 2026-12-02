@@ -24,7 +24,7 @@ var SHEETS = {
   Pasukan: ['TeamID', 'Divisyen', 'NamaPasukan', 'Jenis', 'Ahli', 'Catatan', 'Kod', 'Kapten'],
   Pertandingan: ['TournID', 'Nama', 'Divisyen', 'Jenis', 'TarikhMula', 'TarikhTutup', 'Lokasi', 'Yuran', 'Hadiah',
     'Pautan', 'Status', 'Keterangan', 'Awam', 'SlotMaks', 'Keputusan', 'Pencapaian', 'MinXP'],
-  Penyertaan: ['PID', 'TournID', 'StudentID', 'Pasukan', 'Status', 'Kedudukan', 'Skor', 'Catatan', 'TarikhMohon'],
+  Penyertaan: ['PID', 'TournID', 'StudentID', 'Pasukan', 'Status', 'Kedudukan', 'Skor', 'Catatan', 'TarikhMohon', 'Kebenaran', 'TarikhKebenaran'],
   Latihan: ['LatihanID', 'Divisyen', 'Minggu', 'Tajuk', 'Arahan', 'TarikhAkhir', 'XP'],
   Hantaran: ['HID', 'LatihanID', 'StudentID', 'FileID', 'Catatan', 'Status', 'TarikhHantar', 'DisemakOleh', 'KomenJurulatih'],
   Sekatan: ['SID', 'StudentID', 'Kategori', 'Sebab', 'TarikhMula', 'TarikhTamat', 'Aktif', 'DitetapkanOleh'],
@@ -707,9 +707,6 @@ function eligibility_(p, sekatan) {
   if (carut > had) {
     reasons.push({ kategori: 'Disiplin', sebab: 'Rekod mencarut ketika bermain: ' + carut + ' kali tahun ini (had ' + had + '). Disekat daripada pertandingan walaupun XP tinggi. Rekod bermula semula awal tahun depan.', hingga: '' });
   }
-  if (p.ConsentIbuBapa !== 'Ya') {
-    reasons.push({ kategori: 'Kebenaran ibu bapa', sebab: 'Borang kebenaran ibu bapa belum direkod. Serahkan kepada guru penasihat.', hingga: '' });
-  }
   if (tingkatanOf_(p) === 5 && settings_().BEKU_T5 === 'Ya') {
     reasons.push({ kategori: 'Tingkatan 5', sebab: 'Ahli Tingkatan 5 dibekukan daripada pertandingan KAGE supaya fokus SPM. Teruskan berlatih dan bimbing adik-adik.', hingga: '' });
   }
@@ -938,6 +935,7 @@ function dashboard_(b, s) {
     var c = strip_(x);
     var mine = myPen[x.TournID];
     c.myStatus = mine ? mine.Status : '';
+    c.myKebenaran = mine ? (mine.Kebenaran === 'Ya' ? 'Ya' : 'Belum') : '';
     c.minat = ctx.penyertaan.filter(function (p) { return p.TournID === x.TournID && p.Status !== 'Ditolak'; }).length;
     c.bolehDaftar = x.Status === 'Dibuka' && (!x.TarikhTutup || x.TarikhTutup >= t);
     c.cukupXP = !(Number(x.MinXP) > 0) || myStat.xp >= Number(x.MinXP);
@@ -1219,8 +1217,15 @@ function setPenyertaan_(b, s) {
   if (b.Status !== undefined) o.Status = oneOf_(b.Status, ['Minat', 'Diluluskan', 'Ditolak', 'Selesai'], 'Status');
   if (b.Kedudukan !== undefined) o.Kedudukan = oneOf_(b.Kedudukan, KEDUDUKAN, 'Kedudukan');
   ['Skor', 'Pasukan', 'Catatan'].forEach(function (k) { if (b[k] !== undefined) o[k] = String(b[k]).slice(0, 200); });
+  if (b.Kebenaran !== undefined) {
+    o.Kebenaran = b.Kebenaran === 'Ya' ? 'Ya' : '';
+    o.TarikhKebenaran = o.Kebenaran === 'Ya' ? (p.Kebenaran === 'Ya' && p.TarikhKebenaran ? p.TarikhKebenaran : today_()) : '';
+  }
+  // Kebenaran ibu bapa disahkan untuk setiap pertandingan, sebelum pemain diluluskan
+  var keb = o.Kebenaran !== undefined ? o.Kebenaran : p.Kebenaran;
+  if (o.Status === 'Diluluskan' && keb !== 'Ya') throw new Error('Rekod borang kebenaran ibu bapa untuk pertandingan ini dahulu sebelum meluluskan pemain');
   upsert_('Penyertaan', o);
-  audit_(s.u, 'SET_PENYERTAAN', p.PID + ' ' + (o.Status || '') + ' ' + (o.Kedudukan || ''));
+  audit_(s.u, 'SET_PENYERTAAN', p.PID + ' ' + (o.Status || '') + ' ' + (o.Kedudukan || '') + (o.Kebenaran !== undefined ? ' kebenaran=' + (o.Kebenaran || 'Belum') : ''));
   return { done: true };
 }
 
@@ -1234,7 +1239,9 @@ function addPenyertaan_(b, s) {
   var added = 0;
   ids.forEach(function (id) {
     if (!pel[id] || existing.indexOf(id) >= 0) return;
-    upsert_('Penyertaan', { PID: newId_('P'), TournID: tour.TournID, StudentID: id, Status: b.Status || 'Diluluskan', TarikhMohon: now_() });
+    // tanpa kebenaran ibu bapa, pemain ditambah sebagai Minat (menunggu borang)
+    var keb = b.kebenaran === true || b.kebenaran === 'Ya';
+    upsert_('Penyertaan', { PID: newId_('P'), TournID: tour.TournID, StudentID: id, Status: keb ? 'Diluluskan' : 'Minat', TarikhMohon: now_(), Kebenaran: keb ? 'Ya' : '', TarikhKebenaran: keb ? today_() : '' });
     added++;
   });
   audit_(s.u, 'ADD_PENYERTAAN', tour.TournID + ' +' + added);
@@ -1353,7 +1360,8 @@ function exportTournament_(b, s) {
       return {
         Pasukan: p.Pasukan, NamaPenuh: x.NamaPenuh, IGN: x.IGN, GameID: x.GameID, Role: x.Role, RankTertinggi: x.RankTertinggi,
         IC: x.IC, TarikhLahir: a ? a.dob : '', Umur: a ? a.years + ' tahun ' + a.months + ' bulan' : '', Kelas: x.Kelas,
-        TelPelajar: x.TelPelajar, TelIbuBapa: x.TelIbuBapa, Email: x.Email, Status: p.Status
+        TelPelajar: x.TelPelajar, TelIbuBapa: x.TelIbuBapa, Email: x.Email, Status: p.Status,
+        Kebenaran: p.Kebenaran === 'Ya' ? 'Ya (' + p.TarikhKebenaran + ')' : 'Belum'
       };
     });
   audit_(s.u, 'EXPORT_TOURNAMENT', tour.Nama + ' (' + out.length + ' pelajar)');

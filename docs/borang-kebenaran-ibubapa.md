@@ -33,4 +33,4 @@ No. telefon: ____________________
 Tandatangan: ____________________  Tarikh: ____/____/________
 
 ---
-*Untuk kegunaan guru: rekod "Ya" dan tarikh dalam medan Kebenaran Ibu Bapa di portal. Simpan borang asal di fail kelab.*
+*Untuk kegunaan guru: borang bahagian A diedar setiap kali ada pertandingan. Bila diterima, tandakan "Ya" dalam kolum Kebenaran ibu bapa di Pertandingan → Peserta untuk pertandingan tersebut (tarikh direkod automatik). Bahagian B (PDPA) direkod sekali sahaja dalam profil pelajar. Simpan borang asal di fail kelab.*

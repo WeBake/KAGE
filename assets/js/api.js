@@ -70,7 +70,7 @@
   function lastDash() { try { var o = JSON.parse(read('kage_dash') || 'null'); return o && o.t === read('kage_token') ? o.d : null; } catch (e) { return null; } }
   function saveDash(d) { try { store('kage_dash', JSON.stringify({ t: read('kage_token'), d: d })); } catch (e) { store('kage_dash', null); } }
   function session() { return { token: read('kage_token'), role: read('kage_role'), name: read('kage_name') }; }
-  function resetDemo() { if (window.KAGE_DEMO) window.KAGE_DEMO.reset(); else { try { localStorage.removeItem('kage_demo_db_v11'); } catch (e) { /* abaikan */ } } clear(); }
+  function resetDemo() { if (window.KAGE_DEMO) window.KAGE_DEMO.reset(); else { try { localStorage.removeItem('kage_demo_db_v12'); } catch (e) { /* abaikan */ } } clear(); }
 
   window.KAGE_API = { call: call, demo: demo, setSession: setSession, clear: clear, session: session, resetDemo: resetDemo, lastDash: lastDash, saveDash: saveDash };
 })();

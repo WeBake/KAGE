@@ -647,7 +647,7 @@
   function tourCard(t) {
     var el = ST.d.eligibility;
     var act;
-    if (t.myStatus === 'Minat') act = '<span class="chip or">Menunggu kelulusan</span><button class="btn dark xs" data-cancel="' + esc(t.TournID) + '">Batal</button>';
+    if (t.myStatus === 'Minat') act = (t.myKebenaran === 'Ya' ? '<span class="chip or">Menunggu kelulusan</span>' : '<span class="chip or" title="Minta ibu bapa isi borang kebenaran untuk pertandingan ini dan serahkan kepada guru">Perlu borang kebenaran ibu bapa</span>') + '<button class="btn dark xs" data-cancel="' + esc(t.TournID) + '">Batal</button>';
     else if (t.myStatus === 'Diluluskan') act = '<span class="chip green">' + ic('check') + ' Anda dalam senarai pasukan</span>';
     else if (t.myStatus === 'Ditolak') act = '<span class="chip red">Tak terpilih kali ini</span>';
     else if (t.myStatus === 'Selesai') act = '<span class="chip green">Selesai</span>';
@@ -935,7 +935,7 @@
       var j = t.closest('[data-join]');
       if (j) {
         await busy(j, function () { return A.call('JOIN_TOURNAMENT', { tournId: j.dataset.join }); });
-        toast('Minat direkod. Guru akan sahkan senarai pasukan.');
+        toast('Minat direkod. Minta ibu bapa isi borang kebenaran untuk pertandingan ini dan serahkan kepada guru.');
         loadStudent(true); return;
       }
       var c = t.closest('[data-cancel]');
@@ -1024,19 +1024,25 @@
       '<div class="grid g2" style="margin-top:16px">' +
       '<div class="card"><h3>Permohonan pertandingan</h3>' + (minat.length ? minat.slice(0, 10).map(function (p) {
         var t = tById[p.TournID] || {};
-        return '<div class="member"><div><b>' + esc(p.IGN) + '</b> ' + (p.eligible ? '' : '<span class="chip red">Disekat</span>') + '<div class="small muted">' + esc(t.Nama || '') + '</div></div><div class="row">' +
+        return '<div class="member"><div><b>' + esc(p.IGN) + '</b> ' + (p.eligible ? '' : '<span class="chip red">Disekat</span>') + (p.Kebenaran === 'Ya' ? ' <span class="chip green" style="font-size:10px">Kebenaran OK</span>' : ' <span class="chip or" style="font-size:10px">Kebenaran belum</span>') + '<div class="small muted">' + esc(t.Nama || '') + '</div></div><div class="row">' +
           '<button class="btn green xs" data-pen="' + esc(p.PID) + '" data-st="Diluluskan">Lulus</button><button class="btn dark xs" data-pen="' + esc(p.PID) + '" data-st="Ditolak">Tolak</button></div></div>';
       }).join('') : '<div class="empty">Tiada permohonan baharu</div>') + '</div>' +
       '<div class="card"><h3>Ranking XP teratas</h3>' + top.map(function (s, i) {
         return '<div class="member"><div class="row" style="flex-wrap:nowrap">' + avatar(s.Divisyen, s.IGN, fotoOf(s.StudentID), 40) + '<div><b>#' + (i + 1) + ' ' + esc(s.IGN) + '</b><div class="small muted">' + esc(gameName(s.Divisyen)) + ' · ' + esc(s.level) + (s.streak ? ' · streak ' + s.streak : '') + '</div></div></div><b style="color:var(--ort)">' + esc(s.xp) + ' XP</b></div>';
       }).join('') + '</div></div>' +
       (sek.length ? '<div class="card" style="margin-top:16px"><h3>Ahli tidak layak bertanding</h3><div class="row">' + sek.map(function (s) {
-        return '<span class="chip red">' + esc(s.IGN) + (s.ConsentIbuBapa !== 'Ya' ? ' · tiada kebenaran ibu bapa' : '') + '</span>';
+        return '<span class="chip red">' + esc(s.IGN) + '</span>';
       }).join('') + '</div></div>' : '');
     view.onclick = async function (e) {
       var b = e.target.closest('[data-pen]');
       if (!b) return;
-      await busy(b, function () { return A.call('SET_PENYERTAAN', { pid: b.dataset.pen, Status: b.dataset.st }); });
+      var pp = ST.adm.penyertaan.filter(function (x) { return x.PID === b.dataset.pen; })[0] || {};
+      var body = { pid: b.dataset.pen, Status: b.dataset.st };
+      if (b.dataset.st === 'Diluluskan' && pp.Kebenaran !== 'Ya') {
+        if (!(await confirmBox('Borang kebenaran ibu bapa ' + (pp.IGN || '') + ' untuk pertandingan ini sudah diterima?', 'Ya, sudah terima & luluskan'))) return;
+        body.Kebenaran = 'Ya';
+      }
+      await busy(b, function () { return A.call('SET_PENYERTAAN', body); });
       toast('Dikemas kini'); refresh();
     };
   }
@@ -1057,7 +1063,7 @@
       { k: 'Email', l: 'Emel pelajar', t: 'email' },
       { k: 'TelPelajar', l: 'No. tel pelajar', t: 'tel' },
       { k: 'TelIbuBapa', l: 'No. tel ibu bapa', t: 'tel' },
-      { k: 'ConsentIbuBapa', l: 'Borang kebenaran ibu bapa diterima?', t: 'select', o: [['Tidak', 'Belum'], ['Ya', 'Ya, sudah diterima']] },
+      { k: 'ConsentIbuBapa', l: 'Persetujuan ibu bapa simpan data (PDPA)', t: 'select', o: [['Tidak', 'Belum'], ['Ya', 'Ya, sudah diterima']], hint: 'Rekod sahaja. Kebenaran bertanding disahkan berasingan untuk setiap pertandingan.' },
       { k: 'TarikhConsent', l: 'Tarikh kebenaran', t: 'date' },
       { k: 'Status', l: 'Status keahlian', t: 'select', o: ['Aktif', 'Alumni'] },
       { k: 'Catatan', l: 'Catatan dalaman', t: 'textarea', full: 1 }
@@ -1329,20 +1335,23 @@
     var m = modal('Peserta · ' + t.Nama, '' +
       '<div class="row" style="margin-bottom:8px"><button class="btn green sm" data-cert>' + ic('down') + ' Jana sijil PDF (semua peserta selesai)</button><span class="small muted">Status <b>Selesai</b> sahaja. Kedudukan podium dapat Sijil Pencapaian, lain-lain Sijil Penyertaan.</span></div>' +
       (isSuper() ? '<div class="row" style="margin-bottom:12px"><button class="btn sm" data-x="csv">' + ic('down') + ' CSV pendaftaran</button><button class="btn dark sm" data-x="tsv">' + ic('copy') + ' Salin untuk Google Sheet / borang</button><label class="small"><input type="checkbox" data-incl> termasuk yang masih "Minat"</label></div>' : '<p class="small muted">Eksport data peribadi untuk pendaftaran hanya untuk superadmin.</p>') +
-      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pemain</th><th>Layak</th><th>Status</th><th>Kedudukan</th><th>Skor / catatan</th><th>Pasukan</th><th></th></tr></thead><tbody>' +
+      '<p class="small muted" style="margin:0 0 8px">Kebenaran ibu bapa disahkan <b>untuk setiap pertandingan</b>. Pemain hanya boleh diluluskan selepas borang kebenaran untuk pertandingan ini diterima.</p>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pemain</th><th>Layak</th><th>Kebenaran ibu bapa</th><th>Status</th><th>Kedudukan</th><th>Skor / catatan</th><th>Pasukan</th><th></th></tr></thead><tbody>' +
       (ps.length ? ps.map(function (p) {
         return '<tr data-pid="' + esc(p.PID) + '"><td><b>' + esc(p.IGN) + '</b><div class="small muted">' + esc(p.NamaPenuh) + '</div></td><td>' + (p.eligible ? '<span class="chip green">Layak</span>' : '<span class="chip red">Disekat</span>') + '</td>' +
+          '<td><select class="inp" name="Kebenaran" style="margin:0;min-width:120px"><option value=""' + (p.Kebenaran === 'Ya' ? '' : ' selected') + '>Belum</option><option value="Ya"' + (p.Kebenaran === 'Ya' ? ' selected' : '') + '>Ya, diterima</option></select>' + (p.TarikhKebenaran ? '<div class="small muted">' + esc(fmtD(p.TarikhKebenaran)) + '</div>' : '') + '</td>' +
           '<td><select class="inp" name="Status" style="margin:0;min-width:120px">' + ['Minat', 'Diluluskan', 'Ditolak', 'Selesai'].map(function (s) { return '<option' + (s === p.Status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td>' +
           '<td><select class="inp" name="Kedudukan" style="margin:0;min-width:140px">' + CFG.KEDUDUKAN.map(function (s) { return '<option value="' + esc(s) + '"' + (s === p.Kedudukan ? ' selected' : '') + '>' + esc(s || '—') + '</option>'; }).join('') + '</select></td>' +
           '<td><input class="inp" name="Skor" value="' + esc(p.Skor) + '" placeholder="cth 4/32" style="margin:0;min-width:90px"></td>' +
           '<td><input class="inp" name="Pasukan" value="' + esc(p.Pasukan) + '" placeholder="KAGE A" style="margin:0;min-width:90px"></td>' +
           '<td class="act"><button class="btn green xs" data-save>Simpan</button></td></tr>';
-      }).join('') : '<tr><td colspan="7"><div class="empty">Belum ada peserta</div></td></tr>') + '</tbody></table></div>' +
+      }).join('') : '<tr><td colspan="8"><div class="empty">Belum ada peserta</div></td></tr>') + '</tbody></table></div>' +
       '<div class="sec-title"><h2 style="font-size:28px">Tambah pemain terus</h2></div>' +
       '<div class="checks">' + (pool.length ? pool.map(function (s) {
         return '<label><input type="checkbox" value="' + esc(s.StudentID) + '"' + (s.eligible ? '' : ' disabled') + '> ' + esc(s.IGN) + ' <span class="muted small">' + esc(s.Role) + (s.eligible ? '' : ' · disekat') + '</span></label>';
       }).join('') : '<span class="muted small">Semua ahli divisyen ini sudah dalam senarai</span>') + '</div>' +
-      '<div class="row" style="margin-top:10px"><button class="btn sm" data-addp>' + ic('plus') + ' Tambah sebagai disahkan</button>' +
+      '<label class="small" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" data-keb> Borang kebenaran ibu bapa untuk pertandingan ini sudah diterima (terus diluluskan). Jika tidak ditanda, pemain ditambah sebagai Minat.</label>' +
+      '<div class="row" style="margin-top:10px"><button class="btn sm" data-addp>' + ic('plus') + ' Tambah pemain</button>' +
       (utamaIds.length ? '<button class="btn dark sm" data-addu>' + ic('star') + ' Tambah Skuad Utama (' + utamaIds.length + ')</button>' : '') + '</div>', { wide: true });
 
     m.body.onclick = async function (e) {
@@ -1351,18 +1360,18 @@
       if (sv) {
         var tr = sv.closest('tr');
         var q = function (n) { return tr.querySelector('[name="' + n + '"]').value; };
-        await busy(sv, function () { return A.call('SET_PENYERTAAN', { pid: tr.dataset.pid, Status: q('Status'), Kedudukan: q('Kedudukan'), Skor: q('Skor'), Pasukan: q('Pasukan') }); });
+        await busy(sv, function () { return A.call('SET_PENYERTAAN', { pid: tr.dataset.pid, Kebenaran: q('Kebenaran'), Status: q('Status'), Kedudukan: q('Kedudukan'), Skor: q('Skor'), Pasukan: q('Pasukan') }); });
         toast('Disimpan'); await refresh(); return;
       }
       if (tg.closest('[data-addp]')) {
         var ids = Array.prototype.map.call(m.body.querySelectorAll('.checks input:checked'), function (x) { return x.value; });
         if (!ids.length) return toast('Pilih sekurang-kurangnya seorang', true);
-        await busy(tg.closest('[data-addp]'), function () { return A.call('ADD_PENYERTAAN', { tournId: tid, studentIds: ids }); });
+        await busy(tg.closest('[data-addp]'), function () { return A.call('ADD_PENYERTAAN', { tournId: tid, studentIds: ids, kebenaran: m.body.querySelector('[data-keb]').checked }); });
         toast('Ditambah'); m.close(); await refresh(); peserta(tid); return;
       }
       var au = tg.closest('[data-addu]');
       if (au) {
-        await busy(au, function () { return A.call('ADD_PENYERTAAN', { tournId: tid, studentIds: utamaIds }); });
+        await busy(au, function () { return A.call('ADD_PENYERTAAN', { tournId: tid, studentIds: utamaIds, kebenaran: m.body.querySelector('[data-keb]').checked }); });
         toast(utamaIds.length + ' pemain Skuad Utama ditambah'); m.close(); await refresh(); peserta(tid); return;
       }
       var ce = tg.closest('[data-cert]');
@@ -1385,7 +1394,7 @@
         var incl = m.body.querySelector('[data-incl]').checked;
         var r = await busy(x, function () { return A.call('EXPORT_TOURNAMENT', { tournId: tid, includeMinat: incl }); });
         if (!r.rows.length) return toast('Tiada pemain disahkan untuk dieksport', true);
-        var cols = [['Pasukan', 'Pasukan'], ['NamaPenuh', 'Nama Penuh'], ['IGN', 'IGN'], ['GameID', 'ID Game'], ['Role', 'Role'], ['RankTertinggi', 'Rank Tertinggi'], ['IC', 'No IC'], ['TarikhLahir', 'Tarikh Lahir'], ['Umur', 'Umur'], ['Kelas', 'Kelas'], ['TelPelajar', 'Tel Pelajar'], ['TelIbuBapa', 'Tel Ibu Bapa'], ['Email', 'Emel'], ['Status', 'Status']];
+        var cols = [['Pasukan', 'Pasukan'], ['NamaPenuh', 'Nama Penuh'], ['IGN', 'IGN'], ['GameID', 'ID Game'], ['Role', 'Role'], ['RankTertinggi', 'Rank Tertinggi'], ['IC', 'No IC'], ['TarikhLahir', 'Tarikh Lahir'], ['Umur', 'Umur'], ['Kelas', 'Kelas'], ['TelPelajar', 'Tel Pelajar'], ['TelIbuBapa', 'Tel Ibu Bapa'], ['Email', 'Emel'], ['Kebenaran', 'Kebenaran Ibu Bapa'], ['Status', 'Status']];
         if (x.dataset.x === 'csv') { downloadCSV('Pendaftaran_' + r.tournament, r.rows, cols); toast('CSV dimuat turun (' + r.rows.length + ' pemain)'); }
         else { await copyTSV(r.rows, cols); toast('Disalin. Tampal terus dalam Google Sheet.'); }
       }

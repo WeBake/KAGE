@@ -70,7 +70,7 @@
     G.importPortfolioHistory(); // isi baki sejarah portfolio (yang namanya belum wujud)
 
     function pen(t, sid, st, ked, skor, pas) {
-      G.upsert_('Penyertaan', { PID: G.newId_('P'), TournID: t, StudentID: sid, Pasukan: pas || 'KAGE A', Status: st, Kedudukan: ked || '', Skor: skor || '', Catatan: '', TarikhMohon: '2025-01-01 10:00:00' });
+      G.upsert_('Penyertaan', { PID: G.newId_('P'), TournID: t, StudentID: sid, Pasukan: pas || 'KAGE A', Status: st, Kedudukan: ked || '', Skor: skor || '', Catatan: '', TarikhMohon: '2025-01-01 10:00:00', Kebenaran: st === 'Minat' && sid !== 'KG0002' ? '' : 'Ya', TarikhKebenaran: st === 'Minat' && sid !== 'KG0002' ? '' : '2025-01-02' });
     }
     ['KG0001', 'KG0002', 'KG0004', 'KG0010', 'KG0003'].forEach(function (s) { pen('T-MEL24', s, 'Selesai', 'Tempat Keempat', '4/32'); });
     ['KG0001', 'KG0002', 'KG0004', 'KG0010', 'KG0005'].forEach(function (s) { pen('T-GEMPAK1', s, 'Selesai', 'Juara', '1/21'); });

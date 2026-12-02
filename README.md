@@ -52,7 +52,8 @@ Repo → Settings → Pages → Source: branch `main`, folder `/ (root)`. Laman 
 
 - **Latihan mingguan**: admin cipta latihan → pelajar upload SS → SS masuk folder Drive `KAGE - Hantaran Latihan (PERSENDIRIAN)` → admin klik Lulus/Tolak → pelajar dapat XP.
 - **Pertandingan**: admin cipta pertandingan (status *Dibuka*) → pelajar klik *Saya nak join* → admin sahkan dalam tab Pertandingan → Peserta → superadmin klik **CSV pendaftaran** atau **Salin untuk Google Sheet** (nama penuh, IC, tarikh lahir, umur, ID game, telefon) untuk isi borang penganjur → lepas tamat, isi Kedudukan & status *Selesai* (XP auto masuk).
-- **Sekatan**: admin tambah sekatan (akademik, disiplin, kehadiran…). Pelajar nampak sebab di portal dan butang join dikunci. Pelajar tanpa borang kebenaran ibu bapa juga auto disekat.
+- **Sekatan**: admin tambah sekatan (akademik, disiplin, kehadiran…). Pelajar nampak sebab di portal dan butang join dikunci.
+- **Kebenaran ibu bapa (per pertandingan)**: tak lagi jadi sekatan umum. Bila pelajar klik *Saya nak join*, status jadi *Minat* dan pelajar diingatkan minta ibu bapa isi borang. Bila borang diterima, admin tandakan **Ya** dalam kolum *Kebenaran ibu bapa* di Pertandingan → Peserta. Pemain tak boleh *Diluluskan* selagi kolum ni belum Ya. Medan ConsentIbuBapa dalam profil pelajar kini hanya rekod persetujuan simpan data (PDPA).
 
 ## Urus laman awam (tanpa sentuh kod)
 
