@@ -243,6 +243,44 @@
       '<div class="fr"></div><div class="in"><span class="em">' + emblem(d) + '</span><span class="ini">' + esc(ini) + '</span></div>' +
       '<div class="bd">' + emblem(d) + '</div></div>';
   }
+  /* ---------- Kad pemain (flip) ---------- */
+  var ROLE_AB = { 'Roamer': 'ROAM', 'Jungler': 'JGL', 'Mid Laner': 'MID', 'EXP Laner': 'EXP', 'Gold Laner': 'GOLD', 'IGL (In-Game Leader)': 'IGL', 'Fragger / Assaulter': 'FRAG', 'Support': 'SUP', 'Sniper': 'SNP', 'Scout': 'SCT', 'Possession Game': 'POS', 'Quick Counter': 'QC', 'Long Ball Counter': 'LBC', 'Out Wide': 'WIDE', 'Long Ball': 'LB' };
+  var STAT_AB = { MLBB: 'KDA', PUBG: 'AVK', EFOOTBALL: 'RAT' };
+  var TIER_N = { prime: 'Skuad Utama', elite: 'Elite', emas: 'Emas', perak: 'Perak', gangsa: 'Gangsa' };
+  function roleAb(r) { return ROLE_AB[r] || String(r || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || '—'; }
+  function tierOf(c) { return c.utama ? 'prime' : c.skor >= 80 ? 'elite' : c.skor >= 65 ? 'emas' : c.skor >= 45 ? 'perak' : 'gangsa'; }
+  /** c: { IGN, NamaPenuh, GameID, Role, RankTertinggi, Divisyen, kumpulan, kod, kapten, utama, skor, kda, winRate, hadir, xp, level, main, mvp, heroUtama, layak, foto } */
+  function pcard(c, w, below) {
+    w = w || 200;
+    var L = sl(c.Divisyen), t = tierOf(c);
+    var ini = String(c.IGN || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?';
+    var kump = c.kumpulan ? c.kumpulan.replace(/^KAGE /, '') : 'Pemain bebas';
+    var front = '<div class="pc-f">' +
+      '<div class="r"><b>' + esc(c.skor) + '</b><i>' + esc(roleAb(c.Role)) + '</i>' + glogo(c.Divisyen) + (c.kod ? '<span class="kod">' + esc(c.kod) + '</span>' : '') + '</div>' +
+      (c.kapten ? '<span class="cap" title="Kapten">C</span>' : '') +
+      '<div class="art">' + gwm(c.Divisyen, 'pcw') + avatar(c.Divisyen, c.IGN, '', Math.round(w * .44)) + '</div>' +
+      '<div class="nm"><h4>' + esc(c.IGN) + '</h4><div class="ln"></div><div class="sub">' + esc(gameName(c.Divisyen)) + '</div><div class="sub"><em>' + esc(kump) + '</em></div></div>' +
+      '<div class="tag">' + esc(TIER_N[t].toUpperCase()) + '</div></div>';
+    var stats = [[c.kda, STAT_AB[c.Divisyen] || 'KDA'], [c.winRate, 'WIN'], [c.hadir, 'HDR'], [c.main, 'MAIN'], [c.mvp, 'MVP'], [c.xp, 'XP']];
+    var rows = [['ID game', c.GameID || '—'], ['Role', c.Role || '—'], ['Rank', c.RankTertinggi || '—'], [L.hero, (c.heroUtama || []).slice(0, 2).join(', ') || '—'],
+      ['Status', c.utama ? 'Skuad Utama' : (c.layak === false ? 'Disekat' : 'Aktif')]];
+    var back = '<div class="pc-f pc-b"><div class="ph">' + (c.foto ? '<img data-thumb="' + esc(c.foto) + '" alt="">' : '') + '<span class="ini">' + esc(ini) + '</span></div>' +
+      '<div class="bk"><div class="fn">' + esc(c.NamaPenuh || '—') + '</div><div class="ig">' + esc(c.IGN) + (c.level ? ' · ' + esc(c.level) : '') + '</div>' +
+      '<div class="st">' + stats.map(function (x) { return '<div><b>' + esc(x[0] || 0) + '</b><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="dl">' + rows.map(function (x) { return '<div><span>' + esc(x[0]) + '</span><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div></div></div>';
+    return '<div class="pc-wrap"><div class="pc t-' + t + '" style="--w:' + w + 'px" tabindex="0" role="button" aria-label="Kad pemain ' + esc(c.IGN) + ', tekan untuk flip">' +
+      '<div class="pc-in">' + front + back + '</div></div>' + (below || '') + '</div>';
+  }
+  function flipCard(e) {
+    var c = e.target.closest && e.target.closest('.pc');
+    if (!c) return;
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.type === 'keydown') e.preventDefault();
+    c.classList.toggle('flip');
+  }
+  document.addEventListener('click', flipCard);
+  document.addEventListener('keydown', flipCard);
+
   // Muat thumbnail (foto pemain & galeri) secara lazy, cache dalam memori sesi sahaja
   async function hydrate(el) {
     if (!el) return;
@@ -525,7 +563,9 @@
     var next = d.tournaments.filter(function (t) { return t.Status !== 'Selesai'; })[0];
     var todo = d.latihan.filter(function (l) { return (!l.myStatus || l.myStatus === 'Ditolak') && !l.lewat; });
     var firstName = String(me.NamaPenuh || '').split(' ')[0];
+    var myCard = d.kad && d.kadSaya !== undefined ? d.kad[d.kadSaya] : null;
     return '' +
+      (myCard ? '<div class="me-row">' + pcard(myCard, 210, '<div class="pc-hint">Tekan kad untuk flip</div>') : '') +
       '<div class="card player glow">' + gwm(me.Divisyen, 'wm-hero') +
       avatar(me.Divisyen, me.IGN || initials, me.foto, 104) +
       '<div><div class="small muted">Assalamualaikum, ' + esc(firstName.charAt(0) + firstName.slice(1).toLowerCase()) + '</div>' +
@@ -535,7 +575,7 @@
       '<div class="small muted" style="margin-top:6px">' + (lv.next ? '<b style="color:var(--text)">' + (lv.nextMin - s.xp) + ' XP</b> lagi untuk naik ke <b style="color:var(--or)">' + esc(lv.next) + '</b>' : 'Tahap tertinggi dicapai. Anda bayang paling gelap di KAGE.') + '</div></div>' +
       '<div class="lvl-ring"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="54" stroke="rgba(255,255,255,.12)" stroke-width="10" fill="none"/><circle cx="64" cy="64" r="54" stroke="url(#gx)" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '"/><defs><linearGradient id="gx"><stop offset="0" stop-color="#f9941e"/><stop offset="1" stop-color="#ffd08a"/></linearGradient></defs></svg>' +
       '<div class="in"><div><b>' + s.xp + '</b><span>XP · ' + esc(lv.name) + '</span></div></div></div>' +
-      '</div>' +
+      '</div>' + (myCard ? '</div>' : '') +
 
       '<div class="grid g4" style="margin-top:16px">' +
       tile('chart', '#' + (s.rank || '-'), 'Ranking keseluruhan', 'daripada ' + s.total + ' ahli · #' + (s.divRank || '-') + ' dalam ' + gameName(me.Divisyen)) +
@@ -684,12 +724,9 @@
 
     // Skuad Utama
     h += '<div class="sec-title"><h2>Skuad Utama <small>' + (utama ? esc(utama.NamaPasukan) + ' · ' + utama.ahli.length + '/' + esc(utama.saiz) : 'belum dibentuk') + '</small></h2></div>';
-    h += utama && utama.ahli.length ? '<div class="card team' + (inUtama ? ' glow' : '') + '" style="overflow:hidden">' + gwm(div, 'wm-side') + '<div class="side">UTAMA</div><div class="body">' +
-      '<div class="row between"><h3 style="margin:0">' + esc(utama.NamaPasukan) + '</h3>' + (inUtama ? '<span class="chip or">Anda dalam skuad</span>' : '') + '</div>' +
-      '<div class="small muted">Dipilih pengurus daripada perlumbaan di bawah. First choice untuk kejohanan besar.</div><div class="grid g2" style="gap:0 18px;margin-top:6px">' +
-      utama.ahli.map(function (a) {
-        return '<div class="member' + (a.me ? ' me' : '') + '"><div class="row" style="flex-wrap:nowrap">' + avatar(a.Divisyen, a.IGN, a.foto, 40) + '<div><b>' + esc(a.IGN) + '</b><div class="small muted">' + esc(a.RankTertinggi) + '</div></div></div><span class="chip">' + esc(a.Role || '—') + '</span></div>';
-      }).join('') + '</div></div></div>'
+    var K = d.kad || [];
+    function kc(a, w, below) { return K[a.k] ? pcard(K[a.k], w, below) : ''; }
+    h += utama && utama.ahli.length ? '<p class="small muted" style="margin-top:-6px">Dipilih pengurus daripada perlumbaan di bawah. Tekan kad untuk flip dan lihat data pemain.</p><div class="pcards">' + utama.ahli.map(function (a) { return kc(a, 172); }).join('') + '</div>'
       : '<div class="empty">Pengurus belum pilih Skuad Utama. Kumpul skor prestasi sekarang.</div>';
 
     // Perlumbaan
@@ -706,16 +743,13 @@
     // Kumpulan
     var filled = groups.filter(function (t) { return t.ahli.length || t.sayaKapten; });
     h += '<div class="sec-title"><h2>Kumpulan ' + esc(gameName(div)) + ' <small>Maksimum ' + esc(cap) + ' ahli setiap kumpulan · kapten susun ahli</small></h2></div>';
-    h += filled.length ? '<div class="grid g2">' + filled.map(function (t) {
+    h += filled.length ? filled.map(function (t) {
       var mn = t.ahli.some(function (a) { return a.me; });
-      return '<div class="card team' + (mn ? ' glow' : '') + '" style="overflow:hidden">' + gwm(div, 'wm-side') + '<div class="side">' + esc(t.Kod || 'KUMPULAN') + '</div><div class="body">' +
-        '<div class="row between"><h3 style="margin:0">' + esc(t.NamaPasukan) + '</h3><span class="row" style="gap:6px">' + (t.ligaPos ? '<span class="chip">Liga #' + esc(t.ligaPos) + '</span>' : '') + (mn ? '<span class="chip or">Kumpulan anda</span>' : '') + '</span></div>' +
-        '<div class="small muted">' + t.ahli.length + '/' + esc(t.saiz) + ' ahli' + (t.Catatan ? ' · ' + esc(t.Catatan) : '') + '</div>' +
-        t.ahli.map(function (a) {
-          return '<div class="member' + (a.me ? ' me' : '') + '"><div class="row" style="flex-wrap:nowrap">' + avatar(a.Divisyen, a.IGN, a.foto, 40) + '<div><b>' + esc(a.IGN) + '</b> ' + (a.kapten ? KAP : '') + '<div class="small muted">' + esc(a.RankTertinggi) + ' · skor ' + esc(a.skor) + '</div></div></div>' +
-            '<span class="row" style="gap:6px;flex-wrap:nowrap"><span class="chip">' + esc(a.Role || '—') + '</span>' + (t.sayaKapten && a.sid && !a.me ? '<button class="btn dark xs" data-kremove="' + esc(a.sid) + '" title="Keluarkan dari kumpulan">' + ic('trash') + '</button>' : '') + '</span></div>';
-        }).join('') + '</div></div>';
-    }).join('') + '</div>' : '<div class="empty">Belum ada ahli dalam mana-mana kumpulan.</div>';
+      return '<div class="grp-head"><h3>' + glogo(div, 'c') + ' ' + esc(t.NamaPasukan) + ' <small class="muted" style="font-size:14px">' + t.ahli.length + '/' + esc(t.saiz) + ' ahli' + (t.Catatan ? ' · ' + esc(t.Catatan) : '') + '</small></h3><span class="row" style="gap:6px">' + (t.ligaPos ? '<span class="chip">Liga #' + esc(t.ligaPos) + '</span>' : '') + (mn ? '<span class="chip or">Kumpulan anda</span>' : '') + '</span></div>' +
+        '<div class="pcards">' + t.ahli.map(function (a) {
+          return kc(a, 170, t.sayaKapten && a.sid && !a.me ? '<button class="btn dark xs" data-kremove="' + esc(a.sid) + '">' + ic('trash') + ' Keluarkan</button>' : '');
+        }).join('') + '</div>';
+    }).join('') : '<div class="empty">Belum ada ahli dalam mana-mana kumpulan.</div>';
 
     // Panel kapten
     if (d.amKapten) {
@@ -725,10 +759,9 @@
       h += '<div class="card" style="margin-top:16px;border-color:var(--or)"><h3>' + ic('flag') + ' Panel kapten · ' + esc(myT.NamaPasukan) + '</h3>' +
         '<p class="small muted" style="margin-top:-6px">Anda yang susun ahli kumpulan sendiri, maksimum ' + esc(myT.saiz) + ' orang (termasuk seorang simpanan). Pilih pemain bebas di bawah, disusun ikut skor prestasi. Cuba lengkapkan semua role. Untuk tukar kapten, hubungi pengurus.</p>' +
         (full ? '<div class="note small">Kumpulan sudah penuh. Keluarkan seorang ahli dahulu untuk tambah pemain lain.</div>' : '') +
-        (bebas.length ? bebas.map(function (b) {
-          return '<div class="member"><div class="row" style="flex-wrap:nowrap">' + avatar(b.Divisyen, b.IGN, b.foto, 36) + '<div><b>' + esc(b.IGN) + '</b><div class="small muted">' + esc(b.Role || '—') + ' · ' + esc(b.RankTertinggi || '') + ' · skor ' + esc(b.skor) + '</div></div></div>' +
-            '<button class="btn xs" data-kadd="' + esc(b.sid) + '"' + (full ? ' disabled' : '') + '>' + ic('plus') + ' Ambil</button></div>';
-        }).join('') : '<div class="empty">Tiada pemain bebas. Semua ahli divisyen sudah ada kumpulan.</div>') + '</div>';
+        (bebas.length ? '<div class="pcards">' + bebas.map(function (b) {
+          return kc(b, 170, '<button class="btn xs" data-kadd="' + esc(b.sid) + '"' + (full ? ' disabled' : '') + '>' + ic('plus') + ' Ambil</button>');
+        }).join('') + '</div>' : '<div class="empty">Tiada pemain bebas. Semua ahli divisyen sudah ada kumpulan.</div>') + '</div>';
     }
 
     if (lain.length) {
@@ -1443,15 +1476,18 @@
     ST.adm.students.forEach(function (x) { byId[x.StudentID] = x; });
     o.calon.forEach(function (c) { sk[c.StudentID] = c; });
     o.liga.forEach(function (r, i) { pos[r.TeamID] = i + 1; });
-    groups.forEach(function (g) { ids(g).forEach(function (id) { inG[id] = g.NamaPasukan; }); });
+    var gOf = {};
+    groups.forEach(function (g) { ids(g).forEach(function (id) { inG[id] = g.NamaPasukan; gOf[id] = g; }); });
+    function card(id, w) {
+      var x = byId[id] || {}, c = sk[id] || {}, g = gOf[id];
+      return pcard({ IGN: x.IGN || id, NamaPenuh: x.NamaPenuh, GameID: x.GameID, Role: x.Role, RankTertinggi: x.RankTertinggi, Divisyen: div,
+        kumpulan: g ? g.NamaPasukan : '', kod: g ? g.Kod : '', kapten: !!(g && g.Kapten === id), utama: inUtama(id), skor: c.skor || 0, kda: c.kda || 0,
+        winRate: c.winRate || 0, hadir: c.hadir || 0, xp: c.xp || 0, level: c.level || '', main: c.main || 0, mvp: c.mvp || 0, heroUtama: c.heroUtama || [],
+        layak: c.layak !== false, foto: fotoOf(id) }, w || 170);
+    }
     var bebas = ST.adm.students.filter(function (x) { return x.Status !== 'Alumni' && x.Divisyen === div && !inG[x.StudentID]; });
     function ids(t) { return String(t.Ahli || '').split(',').filter(String); }
     function nm(id) { return byId[id] ? byId[id].IGN : id; }
-    function mrow(id, t) {
-      var x = byId[id] || {}, c = sk[id] || {};
-      return '<div class="member"><div class="row" style="flex-wrap:nowrap">' + avatar(div, x.IGN || id, fotoOf(id), 34) + '<div><b>' + esc(x.IGN || id) + '</b> ' + (t && t.Kapten === id ? KAP : '') + (c.layak === false ? ' <span class="chip red" style="font-size:10px">Disekat</span>' : '') +
-        '<div class="small muted">' + esc(x.Role || '—') + ' · skor ' + esc(c.skor || 0) + '</div></div></div>' + (t && t.Jenis === 'Kumpulan' && inUtama(id) ? '<span class="chip or" style="font-size:10px">UTAMA</span>' : '') + '</div>';
-    }
     function inUtama(id) { return utama && ids(utama).indexOf(id) >= 0; }
     view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Kumpulan & Skuad Utama</h2><div class="row"><div class="arena-filter" style="margin:0">' +
       Object.keys(CFG.GAMES).map(function (g) { return '<button data-div="' + g + '" class="' + (div === g ? 'on' : '') + '">' + esc(CFG.GAMES[g].short) + '</button>'; }).join('') +
@@ -1463,16 +1499,15 @@
         '<div class="row between"><h3 style="margin:0">' + esc(utama ? utama.NamaPasukan : 'Skuad Utama') + ' <small class="muted">' + (utama ? ids(utama).length : 0) + '/' + esc(cap) + '</small></h3>' +
         (utama ? '<button class="btn sm" data-utama>' + ic('star') + ' Pilih Skuad Utama</button>' : '') + '</div>' +
         '<div class="small muted">First choice untuk kejohanan besar. Pilih berdasarkan skor prestasi (30% ' + esc(sl(div).metric) + ' scrim, 20% win rate, 25% kehadiran, 25% XP).</div>' +
-        (utama && ids(utama).length ? '<div class="grid g2" style="gap:0 18px;margin-top:6px">' + ids(utama).map(function (id) { return mrow(id, utama); }).join('') + '</div>' : '<div class="empty" style="margin-top:8px">Belum dipilih.</div>') + '</div></div>' +
+        (utama && ids(utama).length ? '<div class="pcards" style="margin-top:12px">' + ids(utama).map(function (id) { return card(id, 160); }).join('') + '</div>' : '<div class="empty" style="margin-top:8px">Belum dipilih.</div>') + '</div></div>' +
       // Kumpulan
-      '<div class="grid g2">' + groups.map(function (g) {
+      groups.map(function (g) {
         var m = ids(g);
-        return '<div class="card team" style="overflow:hidden">' + gwm(div, 'wm-side') + '<div class="side">' + esc(g.Kod || '') + '</div><div class="body">' +
-          '<div class="row between"><h3 style="margin:0">' + esc(g.NamaPasukan) + '</h3><span class="row" style="gap:6px">' + (pos[g.TeamID] ? '<span class="chip">Liga #' + pos[g.TeamID] + '</span>' : '') + '<button class="btn dark xs" data-gcap="' + esc(g.TeamID) + '">Kapten</button><button class="btn dark xs" data-ged="' + esc(g.TeamID) + '">' + ic('edit') + ' Ahli</button></span></div>' +
-          '<div class="small muted">' + m.length + '/' + esc(cap) + ' ahli · Kapten: ' + (g.Kapten ? esc(nm(g.Kapten)) : '<span style="color:var(--red)">belum dilantik</span>') + (g.Catatan ? ' · ' + esc(g.Catatan) : '') + '</div>' +
-          (m.length ? m.map(function (id) { return mrow(id, g); }).join('') : '<div class="empty" style="margin-top:8px">Tiada ahli. Lantik kapten dahulu, atau isi ahli terus.</div>') + '</div></div>';
-      }).join('') + '</div>' +
-      '<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Pemain bebas <small class="muted">' + bebas.length + '</small></h3><p class="small muted" style="margin-top:-6px">Belum ada kumpulan. Kapten boleh ambil mereka.</p>' +
+        return '<div class="grp-head"><div><h3>' + glogo(div, 'c') + ' ' + esc(g.NamaPasukan) + '</h3><div class="small muted">' + m.length + '/' + esc(cap) + ' ahli · Kapten: ' + (g.Kapten ? esc(nm(g.Kapten)) : '<span style="color:var(--red)">belum dilantik</span>') + (g.Catatan ? ' · ' + esc(g.Catatan) : '') + '</div></div>' +
+          '<span class="row" style="gap:6px">' + (pos[g.TeamID] ? '<span class="chip">Liga #' + pos[g.TeamID] + '</span>' : '') + '<button class="btn dark xs" data-gcap="' + esc(g.TeamID) + '">Kapten</button><button class="btn dark xs" data-ged="' + esc(g.TeamID) + '">' + ic('edit') + ' Ahli</button></span></div>' +
+          (m.length ? '<div class="pcards">' + m.map(function (id) { return card(id); }).join('') + '</div>' : '<div class="empty">Tiada ahli. Lantik kapten dahulu, atau isi ahli terus.</div>');
+      }).join('') +
+      '<div class="grid g2" style="margin-top:22px"><div class="card"><h3>Pemain bebas <small class="muted">' + bebas.length + '</small></h3><p class="small muted" style="margin-top:-6px">Belum ada kumpulan. Kapten boleh ambil mereka.</p>' +
         (bebas.length ? bebas.map(function (x) { return '<span class="chip" style="margin:0 6px 6px 0">' + esc(x.IGN) + ' · ' + esc(x.Role || '—') + '</span>'; }).join('') : '<div class="small muted">Semua ahli sudah ada kumpulan.</div>') + '</div>' +
         '<div class="card"><h3>Liga dalaman</h3>' + ligaTable(o.liga, div, '') + '</div></div>') +
       '<div class="sec-title"><h2>Pasukan lain <small>Pasukan khas kejohanan / simpanan</small></h2><button class="btn dark sm" data-add>' + ic('plus') + ' Tambah</button></div>' +

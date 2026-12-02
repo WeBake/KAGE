@@ -843,8 +843,22 @@ function dashboard_(b, s) {
   var liga = leagueTable_(ctx, me.Divisyen);
   var ligaPos = {};
   liga.forEach(function (r, i) { ligaPos[r.TeamID] = i + 1; });
-  var inGroup = {};
-  ctx.pasukan.forEach(function (x) { if (x.Jenis === 'Kumpulan' && x.Divisyen === me.Divisyen) String(x.Ahli || '').split(',').forEach(function (id) { if (id) inGroup[id] = x.TeamID; }); });
+  var inGroup = {}, groupOf = {};
+  ctx.pasukan.forEach(function (x) { if (x.Jenis === 'Kumpulan' && x.Divisyen === me.Divisyen) String(x.Ahli || '').split(',').forEach(function (id) { if (id) { inGroup[id] = x.TeamID; groupOf[id] = x; } }); });
+  var utama = ctx.pasukan.filter(function (x) { return x.Jenis === 'Skuad Utama' && x.Divisyen === me.Divisyen; })[0];
+  var utamaIds = utama ? String(utama.Ahli || '').split(',') : [];
+  // Kad pemain (ahli divisyen yang sama sahaja). Tiada StudentID: rujukan ikut indeks k.
+  var kad = [], kIdx = {};
+  ctx.pelajar.filter(function (p) { return p.Status !== 'Alumni' && p.Divisyen === me.Divisyen; }).forEach(function (p) {
+    var o = scores[p.StudentID] || {}, g = groupOf[p.StudentID];
+    kIdx[p.StudentID] = kad.length;
+    kad.push({
+      IGN: p.IGN, NamaPenuh: p.NamaPenuh, GameID: p.GameID, Role: p.Role, RankTertinggi: p.RankTertinggi, Divisyen: p.Divisyen,
+      kumpulan: g ? g.NamaPasukan : '', kod: g ? g.Kod : '', kapten: !!(g && g.Kapten === p.StudentID), utama: utamaIds.indexOf(p.StudentID) >= 0,
+      skor: o.skor || 0, kda: o.kda || 0, winRate: o.winRate || 0, hadir: o.hadir || 0, xp: o.xp || 0, level: o.level || '', main: o.main || 0, mvp: o.mvp || 0,
+      heroUtama: o.heroUtama || [], layak: o.layak !== false, foto: foto[p.StudentID] || '', me: p.StudentID === me.StudentID
+    });
+  });
   var teams = ctx.pasukan.filter(function (x) { return x.Divisyen === me.Divisyen; }).map(function (x) {
     var ids = String(x.Ahli || '').split(',').map(function (v) { return v.trim(); }).filter(String);
     return {
@@ -852,19 +866,17 @@ function dashboard_(b, s) {
       saiz: teamCap_(x.Divisyen), sayaKapten: x.Kapten === me.StudentID,
       ahli: ids.map(function (id) {
         var p = byId[id] || {};
-        return { IGN: p.IGN || '?', Role: p.Role || '', RankTertinggi: p.RankTertinggi || '', Divisyen: p.Divisyen || x.Divisyen, foto: foto[id] || '', me: id === me.StudentID, kapten: id === x.Kapten, skor: (scores[id] || {}).skor || 0, sid: x.Kapten === me.StudentID ? id : undefined };
+        return { k: kIdx[id], IGN: p.IGN || '?', Role: p.Role || '', RankTertinggi: p.RankTertinggi || '', Divisyen: p.Divisyen || x.Divisyen, foto: foto[id] || '', me: id === me.StudentID, kapten: id === x.Kapten, skor: (scores[id] || {}).skor || 0, sid: x.Kapten === me.StudentID ? id : undefined };
       })
     };
   }).sort(function (a, b2) { return (a.Jenis === 'Skuad Utama' ? 0 : 1) - (b2.Jenis === 'Skuad Utama' ? 0 : 1) || String(a.NamaPasukan).localeCompare(String(b2.NamaPasukan)); });
   var amKapten = teams.some(function (t) { return t.sayaKapten && t.Jenis === 'Kumpulan'; });
-  var utama = ctx.pasukan.filter(function (x) { return x.Jenis === 'Skuad Utama' && x.Divisyen === me.Divisyen; })[0];
-  var utamaIds = utama ? String(utama.Ahli || '').split(',') : [];
   var perlumbaan = Object.keys(scores).map(function (id) {
     var o = scores[id];
-    return { IGN: o.IGN, Role: o.Role, skor: o.skor, kda: o.kda, winRate: o.winRate, hadir: o.hadir, xp: o.xp, layak: o.layak, utama: utamaIds.indexOf(id) >= 0, me: id === me.StudentID, foto: foto[id] || '', Divisyen: me.Divisyen };
+    return { k: kIdx[id], IGN: o.IGN, Role: o.Role, skor: o.skor, kda: o.kda, winRate: o.winRate, hadir: o.hadir, xp: o.xp, layak: o.layak, utama: utamaIds.indexOf(id) >= 0, me: id === me.StudentID, foto: foto[id] || '', Divisyen: me.Divisyen };
   }).sort(function (a, b2) { return b2.skor - a.skor; });
   var bebas = amKapten ? ctx.pelajar.filter(function (p) { return p.Status !== 'Alumni' && p.Divisyen === me.Divisyen && !inGroup[p.StudentID]; })
-    .map(function (p) { var o = scores[p.StudentID] || {}; return { sid: p.StudentID, IGN: p.IGN, Role: p.Role, RankTertinggi: p.RankTertinggi, skor: o.skor || 0, foto: foto[p.StudentID] || '', Divisyen: p.Divisyen }; })
+    .map(function (p) { var o = scores[p.StudentID] || {}; return { k: kIdx[p.StudentID], sid: p.StudentID, IGN: p.IGN, Role: p.Role, RankTertinggi: p.RankTertinggi, skor: o.skor || 0, foto: foto[p.StudentID] || '', Divisyen: p.Divisyen }; })
     .sort(function (a, b2) { return b2.skor - a.skor; }) : [];
 
   var mySubs = {};
@@ -889,7 +901,7 @@ function dashboard_(b, s) {
       rank: myRank, divRank: divRank, total: board.length
     },
     kehadiran: myAttendance_(ctx, me), scrim: myScrim_(ctx, me, byId), yuran: myFee_(me),
-    perlumbaan: perlumbaan, liga: liga, pemainBebas: bebas, amKapten: amKapten,
+    perlumbaan: perlumbaan, liga: liga, pemainBebas: bebas, amKapten: amKapten, kad: kad, kadSaya: kIdx[me.StudentID],
     sijil: { penandatangan: settings_().SIJIL_PENANDATANGAN, jawatan: settings_().SIJIL_JAWATAN },
     eligibility: elig, tournaments: open, history: history, teams: teams, latihan: latihan,
     leaderboard: lb, organisasi: org, levels: LEVELS
@@ -966,6 +978,7 @@ function adminData_(b, s) {
     students: ctx.pelajar.map(function (p) {
       var c = pick_(p, ['StudentID', 'NamaPenuh', 'Divisyen', 'IGN', 'Role', 'RankTertinggi', 'Kelas', 'Status', 'ConsentIbuBapa']);
       c.Tingkatan = tingkatanOf_(p);
+      c.GameID = p.GameID;
       var x = stats[p.StudentID] || { xp: 0, streak: 0 };
       c.xp = x.xp; c.level = levelOf_(x.xp).name; c.streak = x.streak || 0;
       c.eligible = eligibility_(p, ctx.sekatan).eligible;
@@ -2319,6 +2332,7 @@ function performanceScores_(ctx, stats, div) {
     var skor = Math.round(100 * (0.30 * perf + 0.20 * win + 0.25 * hadirPct + 0.25 * (xp / maxXP)));
     out[p.StudentID] = {
       IGN: p.IGN, Role: p.Role, skor: skor, kda: a ? a.kda : 0, winRate: a ? a.winRate : 0, main: a ? a.main : 0,
+      mvp: a ? a.mvp : 0, heroUtama: a ? a.heroUtama : [], level: levelOf_(xp).name,
       hadir: Math.round(hadirPct * 100), xp: xp, layak: eligibility_(p, ctx.sekatan).eligible
     };
   });
