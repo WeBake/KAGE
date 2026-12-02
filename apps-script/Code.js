@@ -33,7 +33,8 @@ var SHEETS = {
   Media: ['MediaID', 'Jenis', 'RujukanID', 'Tajuk', 'FileID', 'Awam', 'DimuatNaikOleh', 'Tarikh', 'Kategori'],
   Peperiksaan: ['EID', 'StudentID', 'Tahun', 'Jenis', 'Markah', 'Catatan', 'DikemasKini'],
   Tetapan: ['Kunci', 'Nilai'],
-  Sesi: ['SesiID', 'Tarikh', 'Divisyen', 'Tajuk', 'Mula', 'Tamat', 'Rahsia', 'XP', 'Status', 'DibuatOleh', 'Susunan'],
+  Sesi: ['SesiID', 'Tarikh', 'Divisyen', 'Tajuk', 'Mula', 'Tamat', 'Rahsia', 'XP', 'Status', 'DibuatOleh', 'Susunan', 'Jenis'],
+  Disiplin: ['DID', 'StudentID', 'Tarikh', 'Kategori', 'Catatan', 'XP', 'DirekodOleh'],
   Kehadiran: ['KID', 'SesiID', 'StudentID', 'Status', 'Masa', 'Cara', 'Catatan'],
   Scrim: ['ScrimID', 'Tarikh', 'Divisyen', 'Jenis', 'PasukanA', 'PasukanB', 'SkorA', 'SkorB', 'Catatan', 'DirekodOleh', 'Kedudukan', 'JumlahPasukan', 'TeamA', 'TeamB'],
   ScrimStat: ['SSID', 'ScrimID', 'StudentID', 'Pihak', 'Hero', 'K', 'D', 'A', 'MVP'],
@@ -127,6 +128,9 @@ var ACTIONS = {
   SET_ATTENDANCE: { roles: ADM, fn: setAttendance_, write: true },
   SCRIMS: { roles: ADM, fn: listScrims_ },
   SAVE_SCRIM: { roles: ADM, fn: saveScrim_, write: true },
+  DISIPLIN: { roles: ADM, fn: listDisiplin_ },
+  SAVE_DISIPLIN: { roles: ADM, fn: saveDisiplin_, write: true },
+  DELETE_DISIPLIN: { roles: ADM, fn: deleteDisiplin_, write: true },
   DELETE_SCRIM: { roles: ADM, fn: deleteScrim_, write: true },
   PDPA_STATUS: { roles: SUP, fn: pdpaStatus_ },
   PURGE_NOW: { roles: SUP, fn: function (b, s) { return purge_(s.u, false); }, write: true },
@@ -152,7 +156,7 @@ var ACTIONS = {
 
 function apiHandle(body) {
   body = body || {};
-  _settingsCache = null; _mem = {}; _ver = null;
+  _settingsCache = null; _mem = {}; _ver = null; _carut = null;
   var def = ACTIONS[body.action];
   if (!def) throw new Error('Tindakan tidak sah');
   var session = null;
@@ -304,7 +308,7 @@ function cacheVer_() {
 }
 /** Panggil selepas data berubah. */
 function bumpCache_() {
-  _mem = {};
+  _mem = {}; _carut = null;
   _ver = String(Date.now()) + Math.floor(Math.random() * 1000);
   try { CacheService.getScriptCache().put('data_ver', _ver, CACHE_TTL); } catch (e) { /* abaikan */ }
 }
@@ -625,11 +629,16 @@ function computeStats_(ctx) {
     if (p.Kedudukan === 'Juara') o.juara++;
   });
   // Kehadiran latihan
-  var sesiXP = {};
-  (ctx.sesi || []).forEach(function (x) { sesiXP[x.SesiID] = Number(x.XP) || 0; });
+  var sesiXP = {}, sesiJenis = {};
+  (ctx.sesi || []).forEach(function (x) { sesiXP[x.SesiID] = Number(x.XP) || 0; sesiJenis[x.SesiID] = sesiJenis_(x); });
   (ctx.kehadiran || []).forEach(function (k) {
     if (sesiXP[k.SesiID] === undefined) return;
     var o = g(k.StudentID);
+    if (k.Status === 'Hadir' || k.Status === 'Lewat') {
+      var jn = sesiJenis[k.SesiID];
+      if (jn === 'Mesyuarat') o.mesyuarat = (o.mesyuarat || 0) + 1;
+      else if (jn === 'Latihan fizikal') o.fizikal = (o.fizikal || 0) + 1;
+    }
     if (k.Status === 'Hadir') { o.xp += sesiXP[k.SesiID]; o.hadir = (o.hadir || 0) + 1; }
     if (k.Status === 'Lewat') { o.xp += lateXP_(sesiXP[k.SesiID]); o.hadir = (o.hadir || 0) + 1; o.lewat = (o.lewat || 0) + 1; }
   });
@@ -652,6 +661,14 @@ function computeStats_(ctx) {
     o.xp -= pen.xp;
     (o.penalti = o.penalti || []).push(pen);
   });
+  // Disiplin: setiap rekod tolak XP (nilai disimpan semasa direkod)
+  var thn = today_().slice(0, 4);
+  (ctx.disiplin || []).forEach(function (r) {
+    var o = g(r.StudentID);
+    o.xp -= Number(r.XP) || 0;
+    o.disiplinXP = (o.disiplinXP || 0) + (Number(r.XP) || 0);
+    if (r.Kategori === 'Mencarut' && String(r.Tarikh).slice(0, 4) === thn) o.carut = (o.carut || 0) + 1;
+  });
   var thisWeek = weekKey_(today_());
   Object.keys(st).forEach(function (id) {
     var o = st[id];
@@ -671,6 +688,9 @@ function computeStats_(ctx) {
     if (o.juara >= 1) b.push({ id: 'champ', n: 'Juara', d: 'Menjuarai pertandingan' });
     if ((o.hadir || 0) >= 10) b.push({ id: 'hadir', n: 'Sentiasa Ada', d: '10 sesi latihan dihadiri' });
     if ((o.mvp || 0) >= 3) b.push({ id: 'mvp', n: 'MVP Scrim', d: '3 kali MVP dalam scrim' });
+    if ((o.mesyuarat || 0) >= 5) b.push({ id: 'mesyuarat', n: 'Ahli Komited', d: '5 mesyuarat kelab dihadiri' });
+    if ((o.fizikal || 0) >= 10) b.push({ id: 'fizikal', n: 'Atlet E-Sukan', d: '10 latihan fizikal dihadiri' });
+    if (!(o.carut || 0) && ((o.hadir || 0) + (o.mesyuarat || 0)) >= 10) b.push({ id: 'adab', n: 'Adab Juara', d: '10 sesi tanpa rekod mencarut tahun ini' });
     o.badges = b;
     delete o.weeks;
   });
@@ -683,6 +703,10 @@ function eligibility_(p, sekatan) {
     return s.StudentID === p.StudentID && s.Aktif === 'Ya' &&
       (!s.TarikhMula || s.TarikhMula <= t) && (!s.TarikhTamat || s.TarikhTamat >= t);
   }).map(function (s) { return { kategori: s.Kategori, sebab: s.Sebab, hingga: s.TarikhTamat }; });
+  var carut = carutCount_()[p.StudentID] || 0, had = Number(settings_().DISIPLIN_HAD) || 10;
+  if (carut > had) {
+    reasons.push({ kategori: 'Disiplin', sebab: 'Rekod mencarut ketika bermain: ' + carut + ' kali tahun ini (had ' + had + '). Disekat daripada pertandingan walaupun XP tinggi. Rekod bermula semula awal tahun depan.', hingga: '' });
+  }
   if (p.ConsentIbuBapa !== 'Ya') {
     reasons.push({ kategori: 'Kebenaran ibu bapa', sebab: 'Borang kebenaran ibu bapa belum direkod. Serahkan kepada guru penasihat.', hingga: '' });
   }
@@ -692,12 +716,24 @@ function eligibility_(p, sekatan) {
   return { eligible: reasons.length === 0, reasons: reasons };
 }
 
+var _carut = null;
+/** Bilangan rekod mencarut tahun semasa bagi setiap pelajar (memo satu request). */
+function carutCount_() {
+  if (_carut) return _carut;
+  var thn = today_().slice(0, 4), o = {};
+  rows_('Disiplin').forEach(function (r) { if (r.Kategori === 'Mencarut' && String(r.Tarikh).slice(0, 4) === thn) o[r.StudentID] = (o[r.StudentID] || 0) + 1; });
+  return (_carut = o);
+}
+var SESI_JENIS = ['Latihan game', 'Latihan fizikal', 'Mesyuarat'];
+function sesiJenis_(x) { return SESI_JENIS.indexOf(x.Jenis) >= 0 ? x.Jenis : 'Latihan game'; }
+
 function loadCtx_() {
   return {
     pelajar: rows_('Pelajar'), latihan: rows_('Latihan'), hantaran: rows_('Hantaran'),
     penyertaan: rows_('Penyertaan'), pertandingan: rows_('Pertandingan'), sekatan: rows_('Sekatan'),
     pasukan: rows_('Pasukan'), organisasi: rows_('Organisasi'), peperiksaan: rows_('Peperiksaan'),
-    sesi: rows_('Sesi'), kehadiran: rows_('Kehadiran'), scrim: rows_('Scrim'), scrimStat: rows_('ScrimStat')
+    sesi: rows_('Sesi'), kehadiran: rows_('Kehadiran'), scrim: rows_('Scrim'), scrimStat: rows_('ScrimStat'),
+    disiplin: rows_('Disiplin')
   };
 }
 
@@ -705,7 +741,7 @@ function loadCtx_() {
 
 var DEFAULT_SETTINGS = {
   SUBJEK: 'BM,BI,MT,SN,PI', MARKAH_MIN: '40', PENALTI_SUBJEK: '15', PURATA_MIN: '50', PENALTI_PURATA: '25', BEKU_T5: 'Ya',
-  LEWAT_MINIT: '15', LEWAT_XP_PERATUS: '50', YURAN_TAHUNAN: '0',
+  LEWAT_MINIT: '15', LEWAT_XP_PERATUS: '50', YURAN_TAHUNAN: '0', DISIPLIN_XP: '5', DISIPLIN_HAD: '10',
   NAMA_KHAS_MLBB: 'LEGION', NAMA_KHAS_PUBG: 'STRIKE', NAMA_KHAS_EFOOTBALL: 'FC', NAMA_SKUAD_UTAMA: 'PRIME', LIGA_MULA: '',
   SIJIL_PENANDATANGAN: 'Ust Wan Muhammad Taufiq', SIJIL_JAWATAN: 'Penasihat Kelab Alagom E-Sports (KAGE)',
   EMEL_TERIMA: 'Assalamualaikum {NAMA},\n\nTahniah! Permohonan anda untuk menyertai KAGE (divisyen {DIVISYEN}) telah DITERIMA.\n\nID ahli anda: {ID}\nPortal ahli: {PORTAL}\n\nKata laluan sementara akan diberikan oleh guru penasihat secara peribadi. Sila tukar kata laluan semasa log masuk pertama.\n\nSelamat datang ke KAGE. Jaga akademik, disiplin dan adab.\n\nGuru Penasihat KAGE',
@@ -975,6 +1011,12 @@ function dashboard_(b, s) {
       rank: myRank, divRank: divRank, total: board.length
     },
     kehadiran: myAttendance_(ctx, me), scrim: myScrim_(ctx, me, byId), yuran: myFee_(me),
+    disiplin: {
+      carut: myStat.carut || 0, had: Number(settings_().DISIPLIN_HAD) || 10, xp: myStat.disiplinXP || 0,
+      rekod: ctx.disiplin.filter(function (r) { return r.StudentID === me.StudentID; }).sort(function (a, c) { return a.Tarikh < c.Tarikh ? 1 : -1; }).slice(0, 10)
+        .map(function (r) { return { Tarikh: r.Tarikh, Kategori: r.Kategori, Catatan: r.Catatan, XP: r.XP }; })
+    },
+    hadirLain: { mesyuarat: myStat.mesyuarat || 0, fizikal: myStat.fizikal || 0 },
     perlumbaan: perlumbaan, liga: liga, pemainBebas: bebas, amKapten: amKapten, kad: kad, kadSaya: kIdx[me.StudentID],
     sijil: { penandatangan: settings_().SIJIL_PENANDATANGAN, jawatan: settings_().SIJIL_JAWATAN },
     eligibility: elig, tournaments: open, history: history, teams: teams, latihan: latihan,
@@ -1286,6 +1328,7 @@ function deleteStudent_(b, s) {
   deleteWhere_('Peperiksaan', function (e) { return e.StudentID === id; });
   deleteWhere_('Kehadiran', function (k) { return k.StudentID === id; });
   deleteWhere_('ScrimStat', function (k) { return k.StudentID === id; });
+  deleteWhere_('Disiplin', function (k) { return k.StudentID === id; });
   rows_('Permohonan').forEach(function (a) { if (a.StudentID === id) deleteApplication_({ id: a.AppID }, s); });
   rows_('Media').forEach(function (m) { if (m.Jenis === 'Pemain' && m.RujukanID === id) removeMedia_(m); });
   deleteWhere_('Sekatan', function (x) { return x.StudentID === id; });
@@ -1707,7 +1750,7 @@ function sessionOpen_(x) {
 function listSessions_(b, s) {
   var hd = rows_('Kehadiran'), pel = rows_('Pelajar').filter(function (p) { return p.Status !== 'Alumni'; });
   return rows_('Sesi').sort(function (a, c) { return a.Tarikh + a.Mula < c.Tarikh + c.Mula ? 1 : -1; }).slice(0, 80).map(function (x) {
-    var c = strip_(x); delete c.Rahsia;
+    var c = strip_(x); delete c.Rahsia; c.Jenis = sesiJenis_(x);
     var mine = hd.filter(function (k) { return k.SesiID === x.SesiID; });
     c.hadir = mine.filter(function (k) { return k.Status === 'Hadir' || k.Status === 'Lewat'; }).length;
     c.jumlah = pel.filter(function (p) { return x.Divisyen === 'SEMUA' || p.Divisyen === x.Divisyen; }).length;
@@ -1720,7 +1763,8 @@ function saveSession_(b, s) {
   var o = {
     Tajuk: req_(d.Tajuk, 'Tajuk sesi').slice(0, 120), Divisyen: oneOf_(d.Divisyen, DIVS_ALL, 'Divisyen'),
     Tarikh: req_(d.Tarikh, 'Tarikh'), Mula: String(d.Mula || ''), Tamat: String(d.Tamat || ''),
-    XP: String(Math.max(0, Math.min(50, Number(d.XP || 5)))), Status: d.Status === 'Ditutup' ? 'Ditutup' : 'Dibuka'
+    XP: String(Math.max(0, Math.min(50, Number(d.XP || 5)))), Status: d.Status === 'Ditutup' ? 'Ditutup' : 'Dibuka',
+    Jenis: oneOf_(d.Jenis || 'Latihan game', SESI_JENIS, 'Jenis sesi')
   };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(o.Tarikh)) throw new Error('Tarikh tidak sah');
   ['Mula', 'Tamat'].forEach(function (k) { if (o[k] && !/^\d{2}:\d{2}$/.test(o[k])) throw new Error(k + ' mesti HH:MM'); });
@@ -1820,18 +1864,73 @@ function myAttendance_(ctx, me) {
   var list = ctx.sesi.filter(function (x) { return (x.Divisyen === 'SEMUA' || x.Divisyen === me.Divisyen) && x.Tarikh <= t; })
     .sort(function (a, c) { return a.Tarikh + a.Mula < c.Tarikh + c.Mula ? 1 : -1; });
   var past = list.filter(function (x) { return x.Tarikh < t || x.Status === 'Ditutup'; });
-  var hadir = past.filter(function (x) { var k = mine[x.SesiID]; return k && (k.Status === 'Hadir' || k.Status === 'Lewat'); }).length;
+  function came(x) { var k = mine[x.SesiID]; return !!(k && (k.Status === 'Hadir' || k.Status === 'Lewat')); }
+  var lat = past.filter(function (x) { return sesiJenis_(x) === 'Latihan game'; }); // fizikal & mesyuarat = bonus XP sahaja
+  var hadir = lat.filter(came).length;
+  var ikut = {};
+  SESI_JENIS.forEach(function (j) { var a = past.filter(function (x) { return sesiJenis_(x) === j; }); ikut[j] = { hadir: a.filter(came).length, jumlah: a.length }; });
   return {
-    peratus: past.length ? Math.round(hadir / past.length * 100) : null, hadir: hadir, jumlah: past.length,
+    peratus: lat.length ? Math.round(hadir / lat.length * 100) : null, hadir: hadir, jumlah: lat.length, ikutJenis: ikut,
     sesi: list.slice(0, 10).map(function (x) {
       var k = mine[x.SesiID];
       var su = null;
       if (x.Tarikh === t && x.Susunan) { try { su = JSON.parse(x.Susunan); } catch (e) { su = null; } }
       if (su) su.pasukan.forEach(function (tm) { tm.ahli.forEach(function (a) { a.saya = a.StudentID === me.StudentID; delete a.StudentID; delete a.xp; }); });
       if (su) (su.lebihan || []).forEach(function (a) { a.saya = a.StudentID === me.StudentID; delete a.StudentID; delete a.xp; });
-      return { SesiID: x.SesiID, Tajuk: x.Tajuk, Tarikh: x.Tarikh, Mula: x.Mula, Tamat: x.Tamat, XP: x.XP, terbuka: !sessionOpen_(x), Status: k ? k.Status : '', susunan: su };
+      return { SesiID: x.SesiID, Tajuk: x.Tajuk, Jenis: sesiJenis_(x), Tarikh: x.Tarikh, Mula: x.Mula, Tamat: x.Tamat, XP: x.XP, terbuka: !sessionOpen_(x), Status: k ? k.Status : '', susunan: su };
     })
   };
+}
+
+/* ============================== DISIPLIN ============================== */
+var DISIPLIN_KAT = ['Mencarut', 'Salah laku lain'];
+
+function listDisiplin_(b, s) {
+  var ctx = loadCtx_(), set = settings_(), had = Number(set.DISIPLIN_HAD) || 10, cc = carutCount_();
+  var byId = {};
+  ctx.pelajar.forEach(function (p) { byId[p.StudentID] = p; });
+  var ringkasan = ctx.pelajar.filter(function (p) { return p.Status !== 'Alumni'; }).map(function (p) {
+    var mine = ctx.disiplin.filter(function (r) { return r.StudentID === p.StudentID; });
+    return { StudentID: p.StudentID, IGN: p.IGN, Divisyen: p.Divisyen, carut: cc[p.StudentID] || 0, jumlah: mine.length,
+      xp: mine.reduce(function (a, r) { return a + (Number(r.XP) || 0); }, 0), disekat: (cc[p.StudentID] || 0) > had };
+  }).filter(function (r) { return r.jumlah; }).sort(function (a, c) { return c.carut - a.carut || c.jumlah - a.jumlah; });
+  return {
+    had: had, xp: Number(set.DISIPLIN_XP) || 0, kategori: DISIPLIN_KAT, ringkasan: ringkasan,
+    rekod: ctx.disiplin.sort(function (a, c) { return a.Tarikh < c.Tarikh ? 1 : -1; }).slice(0, 300).map(function (r) {
+      var c = strip_(r); c.IGN = byId[r.StudentID] ? byId[r.StudentID].IGN : '(dipadam)'; c.Divisyen = byId[r.StudentID] ? byId[r.StudentID].Divisyen : ''; return c;
+    })
+  };
+}
+
+function saveDisiplin_(b, s) {
+  var ids = (b.studentIds || []).map(String).filter(String);
+  if (!ids.length) throw new Error('Pilih sekurang-kurangnya seorang pelajar');
+  if (ids.length > 50) throw new Error('Terlalu ramai sekali gus');
+  var pel = {};
+  rows_('Pelajar').forEach(function (p) { if (p.Status !== 'Alumni') pel[p.StudentID] = p; });
+  ids.forEach(function (id) { if (!pel[id]) throw new Error('Pelajar tidak sah: ' + id); });
+  var tarikh = String(b.tarikh || today_());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tarikh) || tarikh > today_()) throw new Error('Tarikh tidak sah');
+  var kat = oneOf_(b.kategori || 'Mencarut', DISIPLIN_KAT, 'Kategori');
+  var bil = Math.max(1, Math.min(10, Math.floor(Number(b.bilangan) || 1)));
+  var xp = String(Math.max(0, Math.min(100, Number(b.xp !== undefined && b.xp !== '' ? b.xp : settings_().DISIPLIN_XP) || 0)));
+  var n = 0;
+  ids.forEach(function (id) {
+    for (var i = 0; i < bil; i++) {
+      upsert_('Disiplin', { DID: newId_('DS'), StudentID: id, Tarikh: tarikh, Kategori: kat, Catatan: String(b.catatan || '').slice(0, 200), XP: xp, DirekodOleh: s.u });
+      n++;
+    }
+  });
+  audit_(s.u, 'SAVE_DISIPLIN', kat + ' x' + n + ' ' + ids.join(','));
+  var cc = carutCount_(), had = Number(settings_().DISIPLIN_HAD) || 10;
+  return { direkod: n, disekat: ids.filter(function (id) { return (cc[id] || 0) > had; }).map(function (id) { return pel[id].IGN; }) };
+}
+
+function deleteDisiplin_(b, s) {
+  var n = deleteWhere_('Disiplin', function (r) { return r.DID === String(b.id); });
+  if (!n) throw new Error('Rekod tidak dijumpai');
+  audit_(s.u, 'DELETE_DISIPLIN', b.id);
+  return { done: true };
 }
 
 /* ============================== LOG SCRIM ============================== */
@@ -2395,7 +2494,7 @@ function performanceScores_(ctx, stats, div) {
   var maxXP = 1;
   pel.forEach(function (p) { maxXP = Math.max(maxXP, (stats[p.StudentID] || { xp: 0 }).xp); });
   var t = today_();
-  var sesi = ctx.sesi.filter(function (x) { return (x.Divisyen === 'SEMUA' || x.Divisyen === div) && (x.Tarikh < t || x.Status === 'Ditutup'); });
+  var sesi = ctx.sesi.filter(function (x) { return (x.Divisyen === 'SEMUA' || x.Divisyen === div) && (x.Tarikh < t || x.Status === 'Ditutup') && sesiJenis_(x) === 'Latihan game'; });
   var out = {};
   pel.forEach(function (p) {
     var a = agg[p.StudentID], xp = (stats[p.StudentID] || { xp: 0 }).xp;

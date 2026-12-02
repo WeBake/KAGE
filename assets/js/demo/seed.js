@@ -153,7 +153,19 @@
         G.upsert_('Kehadiran', { KID: G.newId_('K'), SesiID: id, StudentID: sid, Status: st, Masa: d(off) + ' 08:05:00', Cara: 'QR', Catatan: '' });
       });
     });
-    G.upsert_('Sesi', { SesiID: 'SS-HARIINI', Tarikh: d(0), Divisyen: 'SEMUA', Tajuk: 'Latihan & taklimat kejohanan', Mula: '', Tamat: '', Rahsia: G.Utilities.getUuid(), XP: '5', Status: 'Dibuka', DibuatOleh: 'PENGURUS' });
+    G.upsert_('Sesi', { SesiID: 'SS-HARIINI', Tarikh: d(0), Divisyen: 'SEMUA', Tajuk: 'Latihan & taklimat kejohanan', Mula: '', Tamat: '', Rahsia: G.Utilities.getUuid(), XP: '5', Status: 'Dibuka', DibuatOleh: 'PENGURUS', Jenis: 'Latihan game' });
+    // Mesyuarat & latihan fizikal (rekaan)
+    G.upsert_('Sesi', { SesiID: 'SS-MESY1', Tarikh: d(-10), Divisyen: 'SEMUA', Tajuk: 'Mesyuarat agung KAGE', Mula: '14:00', Tamat: '15:00', Rahsia: G.Utilities.getUuid(), XP: '5', Status: 'Ditutup', DibuatOleh: 'SUPERADMIN', Jenis: 'Mesyuarat' });
+    G.upsert_('Sesi', { SesiID: 'SS-FIZ1', Tarikh: d(-5), Divisyen: 'SEMUA', Tajuk: 'Latihan fizikal: larian & regangan', Mula: '07:30', Tamat: '08:30', Rahsia: G.Utilities.getUuid(), XP: '8', Status: 'Ditutup', DibuatOleh: 'PENGURUS', Jenis: 'Latihan fizikal' });
+    ['KG0001', 'KG0002', 'KG0003', 'KG0005', 'KG0009', 'KG0011', 'KG0013', 'KG0015'].forEach(function (sid) {
+      G.upsert_('Kehadiran', { KID: G.newId_('K'), SesiID: 'SS-MESY1', StudentID: sid, Status: 'Hadir', Masa: d(-10) + ' 14:02:00', Cara: 'QR', Catatan: '' });
+    });
+    ['KG0001', 'KG0004', 'KG0007', 'KG0012', 'KG0016'].forEach(function (sid) {
+      G.upsert_('Kehadiran', { KID: G.newId_('K'), SesiID: 'SS-FIZ1', StudentID: sid, Status: 'Hadir', Masa: d(-5) + ' 07:31:00', Cara: 'Manual', Catatan: '' });
+    });
+    // Disiplin (rekaan): KG0007 melebihi had mencarut -> disekat
+    for (var dc = 0; dc < 11; dc++) G.upsert_('Disiplin', { DID: 'DS-DEMO' + dc, StudentID: 'KG0007', Tarikh: d(-30 + dc * 2), Kategori: 'Mencarut', Catatan: dc === 0 ? 'Semasa scrim dalaman' : '', XP: '5', DirekodOleh: 'PENGURUS' });
+    G.upsert_('Disiplin', { DID: 'DS-DEMO-A', StudentID: 'KG0003', Tarikh: d(-4), Kategori: 'Mencarut', Catatan: 'Ketika kalah ranked', XP: '5', DirekodOleh: 'PENGURUS' });
 
     // Scrim (rekaan)
     var heroes = { KG0001: 'Fanny', KG0002: 'Beatrix', KG0003: 'Khufra', KG0004: 'Valentina', KG0010: 'Yu Zhong', KG0005: 'Paquito', KG0006: 'Tigreal', KG0007: 'Ling', KG0008: 'Brody', KG0009: 'Kagura' };

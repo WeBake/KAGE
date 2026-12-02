@@ -142,6 +142,20 @@ Scrim latihan mingguan antara kumpulan direkod di tab **Scrim** dengan jenis **L
 - PUBG: setiap kumpulan direkod berasingan dengan kedudukan dalam lobi; mata = kedudukan (#1 = 10, #2 = 6, #3 = 5, #4 = 4, #5 = 3, #6 = 2, #7–8 = 1) + 1 mata setiap kill.
 - Jadual liga dikira dari tarikh **Liga musim ini bermula** di Tetapan (kosong = 1 Januari). Pelajar nampak jadual dalam tab Pasukan dan Scrim.
 
+## Disiplin
+
+Tab **Disiplin** (admin & superadmin): tanda pemain, pilih kategori (Mencarut / Salah laku lain), bilangan kali dan tarikh, kemudian **Rekod & tolak XP**.
+- Setiap rekod tolak XP (default 5). Nilai XP disimpan bersama rekod, jadi tukar tetapan tidak ubah rekod lama.
+- Lebih daripada **10** rekod mencarut dalam tahun semasa = **disekat automatik** daripada pertandingan walaupun XP tinggi. Kiraan bermula semula setiap 1 Januari.
+- Rekod yang tersilap boleh dipadam; XP dipulangkan dan sekatan ditarik balik jika kiraan turun.
+- Pelajar nampak rekod sendiri sahaja (bar x/10 dan senarai) di tab Utama. Had dan XP boleh ubah di **Tetapan**.
+
+## Mesyuarat & latihan fizikal
+
+Sesi dalam tab **Kehadiran** kini ada **Jenis**: Latihan game, Latihan fizikal, Mesyuarat. QR, kod dan tanda manual sama seperti biasa.
+- Fizikal dan mesyuarat ialah **XP tambahan** sahaja: tak hadir tak jejaskan peratus kehadiran atau skor prestasi (yang hanya kira latihan game).
+- Lencana baharu: Ahli Komited (5 mesyuarat), Atlet E-Sukan (10 latihan fizikal), Adab Juara (10 sesi tanpa rekod mencarut).
+
 ## Log scrim
 
 Tab **Scrim**: rekod scrim dalaman, scrim luar atau custom tapisan, iaitu skor dan statistik setiap pemain (MLBB: K/D/A & hero; PUBG: kill/mati/assist & senjata; eFootball: gol/bolos/assist & formasi) serta MVP.

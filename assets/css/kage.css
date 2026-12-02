@@ -378,6 +378,7 @@ label.f > input:focus, label.f > select:focus, label.f > textarea:focus, .inp:fo
 .banner h4 { font-size: 24px; }
 .banner .ico svg { width: 30px; height: 30px; }
 .banner.ok .ico { color: var(--green); } .banner.bad .ico { color: var(--red); }
+.banner.warn { background: #fff6e8; border-color: #f7cf94; } .banner.warn .ico { color: var(--ort); }
 
 .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
 .badge { text-align: center; padding: 12px 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
