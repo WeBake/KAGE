@@ -49,8 +49,8 @@ var SHEETS = {
 var PLACEMENT_XP = { 'Juara': 100, 'Naib Johan': 75, 'Tempat Ketiga': 60, 'Tempat Keempat': 45, 'Top 8': 30 };
 var PARTICIPATION_XP = 20;
 var LEVELS = [
-  { n: 'Genin', min: 0 }, { n: 'Chunin', min: 150 }, { n: 'Jonin', min: 400 },
-  { n: 'Sannin', min: 800 }, { n: 'Kage', min: 1500 }
+  { n: 'Rookie', min: 0 }, { n: 'Elite', min: 150 }, { n: 'Pro', min: 400 },
+  { n: 'Legend', min: 800 }, { n: 'Kage', min: 1500 }
 ];
 
 /* ============================== ENTRY POINTS ============================== */

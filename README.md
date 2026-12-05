@@ -206,7 +206,7 @@ Pelajar boleh kemas kini **IGN** dan **rank tertinggi** sendiri (butang **Profil
 | Sertai pertandingan (status Selesai) | 20 |
 | Juara / Naib johan / Ketiga / Keempat / Top 8 | +100 / +75 / +60 / +45 / +30 |
 
-Tahap: Genin (0) → Chunin (150) → Jonin (400) → Sannin (800) → Kage (1500). Ada streak mingguan, 7 lencana dan papan ranking (paparan IGN sahaja). Nilai boleh diubah di bahagian atas `Code.js` (`PLACEMENT_XP`, `LEVELS`).
+Tahap: Rookie (0) → Elite (150) → Pro (400) → Legend (800) → Kage (1500). Ada streak mingguan, 7 lencana dan papan ranking (paparan IGN sahaja). Nilai boleh diubah di bahagian atas `Code.js` (`PLACEMENT_XP`, `LEVELS`).
 
 ## Kelajuan portal
 
