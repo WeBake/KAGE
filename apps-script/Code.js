@@ -2439,6 +2439,19 @@ function teamsSetup_(b, s) {
     GROUP_CODES.forEach(function (code) {
       var t = all.filter(function (x) { return x.Divisyen === dv && x.Jenis === 'Kumpulan' && x.Kod === code; })[0];
       var nm = groupName_(code, dv);
+      if (!t) {
+        // Pasukan lama yang dicipta manual dengan nama kumpulan (cth "KAGE ALPHA ...") diambil alih, ahli dikekalkan
+        var lama = all.filter(function (x) { return x.Divisyen === dv && x.Jenis !== 'Kumpulan' && x.Jenis !== 'Skuad Utama' && new RegExp('^\\s*KAGE\\s+' + code + '\\b', 'i').test(String(x.NamaPasukan || '')); })[0];
+        if (lama) {
+          var cap = teamCap_(dv), ah = String(lama.Ahli || '').split(',').filter(String);
+          var lain = {}; all.forEach(function (x) { if (x.Divisyen === dv && x.Jenis === 'Kumpulan') String(x.Ahli || '').split(',').forEach(function (i) { lain[i] = 1; }); });
+          ah = ah.filter(function (i) { return !lain[i]; }).slice(0, cap);
+          upsert_('Pasukan', { TeamID: lama.TeamID, NamaPasukan: nm, Jenis: 'Kumpulan', Kod: code, Ahli: ah.join(','), Kapten: '' });
+          ah.forEach(function (i) { lain[i] = 1; });
+          lama.Jenis = 'Kumpulan'; lama.Kod = code; lama.Ahli = ah.join(',');
+          made++; return;
+        }
+      }
       if (!t) { upsert_('Pasukan', { TeamID: newId_('PS'), Divisyen: dv, NamaPasukan: nm, Jenis: 'Kumpulan', Ahli: '', Catatan: '', Kod: code, Kapten: '' }); made++; }
       else if (t.NamaPasukan !== nm) { upsert_('Pasukan', { TeamID: t.TeamID, NamaPasukan: nm }); renamed++; }
     });
@@ -2454,9 +2467,19 @@ function teamsSetup_(b, s) {
 function teamSetCaptain_(b, s) {
   var t = rows_('Pasukan').filter(function (x) { return x.TeamID === String(b.teamId); })[0];
   if (!t) throw new Error('Pasukan tidak dijumpai');
+  if (t.Jenis !== 'Kumpulan') throw new Error('Kapten hanya untuk kumpulan tetap. Klik "Sediakan / kemas kini kumpulan" dahulu.');
   var id = String(b.studentId || '');
-  if (id && String(t.Ahli || '').split(',').indexOf(id) < 0) throw new Error('Kapten mesti ahli pasukan ini');
-  upsert_('Pasukan', { TeamID: t.TeamID, Kapten: id });
+  var ids = String(t.Ahli || '').split(',').filter(String), patch = { TeamID: t.TeamID, Kapten: id };
+  if (id && ids.indexOf(id) < 0) {
+    // Lantik pemain bebas terus: dia dimasukkan ke kumpulan ini sekali
+    var p = rows_('Pelajar').filter(function (x) { return x.StudentID === id; })[0];
+    if (!p || p.Status === 'Alumni' || p.Divisyen !== t.Divisyen) throw new Error('Pemain tidak sah untuk kumpulan ini');
+    var other = rows_('Pasukan').filter(function (x) { return x.Jenis === 'Kumpulan' && x.Divisyen === t.Divisyen && x.TeamID !== t.TeamID && String(x.Ahli || '').split(',').indexOf(id) >= 0; })[0];
+    if (other) throw new Error((p.IGN || id) + ' sudah dalam ' + other.NamaPasukan + '. Keluarkan dahulu.');
+    if (ids.length >= teamCap_(t.Divisyen)) throw new Error('Kumpulan penuh (' + teamCap_(t.Divisyen) + ' ahli). Keluarkan seorang dahulu.');
+    ids.push(id); patch.Ahli = ids.join(',');
+  }
+  upsert_('Pasukan', patch);
   audit_(s.u, 'SET_CAPTAIN', t.NamaPasukan + ' -> ' + (id || '(tiada)'));
   return { done: true };
 }

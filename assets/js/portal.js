@@ -1483,7 +1483,7 @@
         return [
           { k: 'NamaPasukan', l: 'Nama pasukan', req: 1 },
           { k: 'Divisyen', l: 'Divisyen', t: 'select', o: divOpts(false), rerender: 1 },
-          { k: 'Jenis', l: 'Jenis', t: 'select', o: ['Pasukan Dalaman', 'Pasukan Kejohanan', 'Simpanan'], hint: 'Kumpulan tetap & Skuad Utama diurus di atas, bukan di sini.' },
+          { k: 'Jenis', l: 'Jenis', t: 'select', o: ['Pasukan Dalaman', 'Pasukan Kejohanan', 'Simpanan'], hint: 'Pasukan di sini tiada kapten. Kumpulan tetap (ALPHA/BETA/CHARLIE/DELTA) dan Skuad Utama diurus di bahagian atas tab ini. Pasukan bernama "KAGE ALPHA ..." dsb. akan ditukar jadi kumpulan tetap bila klik Sediakan / kemas kini kumpulan.' },
           { k: 'Catatan', l: 'Catatan (jadual latihan dsb.)' },
           { k: 'Ahli', l: 'Ahli pasukan', t: 'checks', full: 1, o: function () { return studentOpts(d.Divisyen); } }
         ];
@@ -1560,7 +1560,7 @@
         var m = ids(g);
         return '<div class="grp-head"><div><h3>' + glogo(div, 'c') + ' ' + esc(g.NamaPasukan) + '</h3><div class="small muted">' + m.length + '/' + esc(cap) + ' ahli · Kapten: ' + (g.Kapten ? esc(nm(g.Kapten)) : '<span style="color:var(--red)">belum dilantik</span>') + (g.Catatan ? ' · ' + esc(g.Catatan) : '') + '</div></div>' +
           '<span class="row" style="gap:6px">' + (pos[g.TeamID] ? '<span class="chip">Liga #' + pos[g.TeamID] + '</span>' : '') + '<button class="btn dark xs" data-gcap="' + esc(g.TeamID) + '">Kapten</button><button class="btn dark xs" data-ged="' + esc(g.TeamID) + '">' + ic('edit') + ' Ahli</button></span></div>' +
-          (m.length ? '<div class="pcards">' + m.map(function (id) { return card(id); }).join('') + '</div>' : '<div class="empty">Tiada ahli. Lantik kapten dahulu, atau isi ahli terus.</div>');
+          (m.length ? '<div class="pcards">' + m.map(function (id) { return card(id); }).join('') + '</div>' : '<div class="empty">Tiada ahli. Klik <b>Kapten</b> untuk lantik kapten (dia akan susun ahli sendiri), atau klik <b>Ahli</b> untuk isi terus.</div>');
       }).join('') +
       '<div class="grid g2" style="margin-top:22px"><div class="card"><h3>Pemain bebas <small class="muted">' + bebas.length + '</small></h3><p class="small muted" style="margin-top:-6px">Belum ada kumpulan. Kapten boleh ambil mereka.</p>' +
         (bebas.length ? bebas.map(function (x) { return '<span class="chip" style="margin:0 6px 6px 0">' + esc(x.IGN) + ' · ' + esc(x.Role || '—') + '</span>'; }).join('') : '<div class="small muted">Semua ahli sudah ada kumpulan.</div>') + '</div>' +
@@ -1606,10 +1606,13 @@
       if (gc) {
         var g2 = team(gc.dataset.gcap);
         var mem = ids(g2);
-        if (!mem.length) return toast('Isi ahli kumpulan dahulu, kemudian lantik kapten', true);
+        var penuh = mem.length >= Number(cap);
+        var bebasOpt = penuh ? [] : bebas.slice().sort(function (a, b) { return ((sk[b.StudentID] || {}).skor || 0) - ((sk[a.StudentID] || {}).skor || 0); })
+          .map(function (x) { return [x.StudentID, x.IGN + ' · pemain bebas · skor ' + ((sk[x.StudentID] || {}).skor || 0)]; });
         return openForm({
           title: 'Kapten ' + g2.NamaPasukan, data: { Kapten: g2.Kapten },
-          fields: [{ k: 'Kapten', l: 'Kapten', t: 'select', o: [['', '— tiada —']].concat(mem.map(function (id) { return [id, nm(id)]; })), hint: 'Kapten boleh tambah dan keluarkan ahli kumpulan ini dari portal pelajar.' }],
+          fields: [{ k: 'Kapten', l: 'Kapten', t: 'select', o: [['', '— tiada —']].concat(mem.map(function (id) { return [id, nm(id) + ' · ahli']; }), bebasOpt),
+            hint: 'Pilih ahli kumpulan, atau pemain bebas (dia akan dimasukkan ke kumpulan ini sekali).' + (penuh ? ' Kumpulan penuh, jadi hanya ahli sedia ada dipaparkan.' : '') + ' Kapten boleh tambah dan keluarkan ahli dari portal pelajar.' }],
           onSave: async function (vals) { await A.call('TEAM_SET_CAPTAIN', { teamId: g2.TeamID, studentId: vals.Kapten }); toast('Kapten dikemas kini'); await loadAdmin(true); }
         });
       }

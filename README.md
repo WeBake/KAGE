@@ -123,7 +123,8 @@ Tab **Kehadiran** (admin & superadmin): cipta sesi (tarikh, masa, XP) → **Papa
 
 Tab **Pasukan** (admin & superadmin). Klik **Sediakan / kemas kini kumpulan** sekali untuk setiap divisyen. Ini cipta 4 kumpulan tetap (KAGE ALPHA, BETA, CHARLIE, DELTA + nama khas divisyen, contohnya KAGE ALPHA LEGION) dan satu Skuad Utama (contohnya KAGE PRIME LEGION).
 - Saiz maksimum = saiz pasukan game + 1 simpanan: MLBB 6, PUBG 5, eFootball 2. Seorang pemain hanya dalam satu kumpulan.
-- Pengurus lantik **kapten** setiap kumpulan (butang Kapten). Kapten susun ahli kumpulan sendiri dari portal pelajar (tab Pasukan → Panel kapten): ambil pemain bebas, keluarkan ahli. Kapten tak boleh keluarkan diri sendiri.
+- Pengurus lantik **kapten** setiap kumpulan (butang Kapten). Kapten susun ahli kumpulan sendiri dari portal pelajar (tab Pasukan → Panel kapten): ambil pemain bebas, keluarkan ahli. Kapten tak boleh keluarkan diri sendiri. Kapten boleh dipilih dari ahli kumpulan atau terus dari pemain bebas (auto masuk kumpulan).
+- Pasukan lama yang dicipta manual di "Pasukan lain" dengan nama `KAGE ALPHA ...` / `KAGE BETA ...` dsb. akan diambil alih jadi kumpulan tetap (ahli dikekalkan) bila klik **Sediakan / kemas kini kumpulan**. Set nama khas di Tetapan dahulu supaya nama tak ditukar.
 - **Skuad Utama** dipilih pengurus sahaja (butang Pilih Skuad Utama), first choice untuk kejohanan besar. Pemain disekat tak boleh dipilih. Dalam tab Pertandingan → Peserta, butang **Tambah Skuad Utama** masukkan semua ahli skuad yang layak sekali gus.
 - **Perlumbaan Skuad Utama**: setiap pemain ada skor prestasi 0–100 = 30% KDA scrim + 20% win rate scrim + 25% kehadiran latihan + 25% XP. Pelajar nampak ranking ni dalam divisyen sendiri, jadi mereka tahu apa perlu dikejar.
 - Nama khas dan nama Skuad Utama boleh ditukar di **Tetapan** (superadmin), kemudian klik Sediakan semula untuk namakan semula.
