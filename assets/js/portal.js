@@ -2232,6 +2232,41 @@
     var rows0 = (x.pemain && x.pemain.length) ? x.pemain : [{ Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'B' }, { Pihak: 'B' }, { Pihak: 'B' }, { Pihak: 'B' }, { Pihak: 'B' }].slice(0, div === 'EFOOTBALL' ? 2 : 10);
     if (div === 'EFOOTBALL' && !(x.pemain && x.pemain.length)) rows0 = [{ Pihak: 'A' }, { Pihak: 'B' }];
     if (div === 'PUBG' && !(x.pemain && x.pemain.length)) rows0 = [{ Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }, { Pihak: 'A' }];
+    var pasteEg = div === 'PUBG' ? 'cth:\nHzq 5/820/1 M416 MVP\nAqil 2/400/0' : div === 'EFOOTBALL' ? 'cth:\nHzq 3/1/1 4-3-3 MVP\nAqil 1/3/0 4-2-3-1' : 'cth:\nHzq 8/2/5 Ling MVP\nAqil 3/4/10 Tigreal\nDnsh 6/3/7';
+    function norm(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+    // Cari pemain dari awal teks: cuba gabungan perkataan terpanjang dahulu
+    function cariPemain(words) {
+      for (var n = Math.min(words.length, 4); n >= 1; n--) {
+        var q = norm(words.slice(0, n).join(' '));
+        if (!q) continue;
+        var tepat = studs.filter(function (s2) { return norm(s2.IGN) === q; });
+        var mula = tepat.length ? tepat : studs.filter(function (s2) { return norm(s2.IGN).indexOf(q) === 0; });
+        var ada = mula.length ? mula : (q.length >= 3 ? studs.filter(function (s2) { return norm(s2.IGN).indexOf(q) >= 0 || norm(s2.NamaPenuh).indexOf(q) >= 0; }) : []);
+        if (ada.length === 1) return { s: ada[0], baki: words.slice(n) };
+        if (ada.length > 1) return { ragu: ada.map(function (z) { return z.IGN; }) };
+      }
+      return null;
+    }
+    function cariHero(t) {
+      var q = norm(t); if (!q) return '';
+      var all = Object.keys(semua), h = all.filter(function (z) { return norm(z) === q; })[0] || all.filter(function (z) { return norm(z).indexOf(q) === 0; })[0];
+      return h || String(t).trim().slice(0, 40);
+    }
+    function parsePaste(txt) {
+      var out = [], gagal = [];
+      String(txt || '').split(/[\n,;]+/).forEach(function (ln) {
+        ln = ln.trim(); if (!ln) return;
+        var mm = /(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/.exec(ln) || /(\d+)\s*-\s*(\d+)\s*-\s*(\d+)(?!\s*-)/.exec(ln) || /(?:^|\s)(\d+)\s+(\d+)\s+(\d+)(?=\s|$)/.exec(ln);
+        if (!mm) { gagal.push(ln + ' (tiada ' + L.k + '/' + L.d + '/' + L.a + ')'); return; }
+        var kiri = ln.slice(0, mm.index).trim(), kanan = ln.slice(mm.index + mm[0].length).trim();
+        var mvp = /\bmvp\b/i.test(ln); kiri = kiri.replace(/\bmvp\b/ig, '').trim(); kanan = kanan.replace(/\bmvp\b/ig, '').trim();
+        var r = cariPemain(kiri.split(/\s+/).filter(String));
+        if (!r) { gagal.push(ln + ' (pemain tak dijumpai)'); return; }
+        if (r.ragu) { gagal.push(ln + ' (kabur: ' + r.ragu.slice(0, 3).join(' / ') + ')'); return; }
+        out.push({ StudentID: r.s.StudentID, IGN: r.s.IGN, K: mm[1], D: mm[2], A: mm[3], Hero: cariHero([r.baki.join(' '), kanan].join(' ').trim()), MVP: mvp ? 'Ya' : 'Tidak' });
+      });
+      return { ok: out, gagal: gagal };
+    }
     var m = modal(x.ScrimID ? 'Edit scrim' : 'Rekod scrim ' + gameName(div), '' +
       '<div class="form-grid">' +
       '<label class="f">Tarikh<input type="date" data-s="Tarikh" value="' + esc(x.Tarikh || '') + '"></label>' +
@@ -2248,6 +2283,10 @@
       '<label class="f full">Catatan<input data-s="Catatan" value="' + esc(x.Catatan || '') + '" placeholder="cth: BO3, draft pick, kelemahan rotation"></label>' +
       '<datalist id="dl-team">' + teams.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist></div>' +
       '<p class="small muted">' + (div === 'PUBG' ? 'Rekod squad KAGE (pihak A). Kedudukan #1 = chicken dinner, dikira menang.' : 'Untuk scrim luar, rekod pemain KAGE sahaja (pihak A).') + ' Statistik: ' + esc(L.kn + ' / ' + L.dn + ' / ' + L.an) + '.</p>' +
+      '<div class="card" style="margin:0 0 12px;padding:12px 14px;background:var(--bg2,#f6f7fb)"><div class="row between"><b>' + ic('list') + ' Tampal statistik</b><span class="small muted">Isi jadual sekali gus</span></div>' +
+        '<textarea class="inp" data-paste rows="3" style="margin:8px 0 6px;min-height:70px;font-family:inherit" placeholder="' + esc(pasteEg) + '"></textarea>' +
+        '<div class="small muted">Satu pemain setiap baris atau dipisah koma: <b>IGN ' + esc(L.k + '/' + L.d + '/' + L.a) + '</b>, ' + esc(L.hero.toLowerCase()) + ' dan MVP pilihan. Nama boleh pendek, cth "hzq". Pemain kumpulan B masuk pihak B sendiri.</div>' +
+        '<div class="row" style="margin-top:8px;gap:8px"><button class="btn sm" type="button" data-fill>Isi ke jadual</button><span class="small" data-pmsg></span></div></div>' +
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pemain</th><th>Pihak</th><th>' + esc(L.hero) + '</th><th>' + esc(L.k) + '</th><th>' + esc(L.d) + '</th><th>' + esc(L.a) + '</th><th>MVP</th><th></th></tr></thead><tbody>' + rows0.map(prow).join('') + '</tbody></table></div>' +
       '<button class="btn dark xs" data-addrow type="button" style="margin-top:8px">' + ic('plus') + ' Tambah pemain</button>' +
       '<label class="drop" style="margin-top:12px">' + ic('upload') + ' <span data-ssl>Screenshot keputusan sebagai bukti (pilihan, boleh lebih dari satu)' + (x.bukti && x.bukti.length ? ' · ' + x.bukti.length + ' sudah dilampir' : '') + '</span><input type="file" accept="image/*" multiple hidden data-ssf></label>' +
@@ -2286,6 +2325,26 @@
     m.body.onclick = async function (e) {
       var t = e.target;
       if (t.closest('[data-addrow]')) { m.body.querySelector('tbody').insertAdjacentHTML('beforeend', prow({ Pihak: 'A' })); return; }
+      if (t.closest('[data-fill]')) {
+        var pr = parsePaste(m.body.querySelector('[data-paste]').value), tb = m.body.querySelector('tbody'), msg = m.body.querySelector('[data-pmsg]');
+        if (!pr.ok.length && !pr.gagal.length) { msg.textContent = 'Kotak kosong.'; return; }
+        var liga = m.body.querySelector('[data-s="Jenis"]').value === 'Liga dalaman';
+        function ahliOf(sel) { var el = m.body.querySelector(sel), g = el && kump.filter(function (k) { return k.TeamID === el.value; })[0]; return g ? String(g.Ahli || '').split(',') : []; }
+        var ahliB = liga ? ahliOf('[data-s="TeamB"]') : [];
+        if (pr.ok.some(function (p) { return p.MVP === 'Ya'; })) tb.querySelectorAll('input[type=radio]').forEach(function (r) { r.checked = false; });
+        pr.ok.forEach(function (p) {
+          var trs = Array.prototype.slice.call(tb.querySelectorAll('tr'));
+          var tr = trs.filter(function (r) { return r.querySelector('[data-f="StudentID"]').value === p.StudentID; })[0];
+          p.Pihak = tr ? tr.querySelector('[data-f="Pihak"]').value : (div !== 'PUBG' && ahliB.indexOf(p.StudentID) >= 0 ? 'B' : 'A');
+          if (tr && !p.Hero) { var hv = tr.querySelector('[data-f="Hero"]'); if (hv && hv.value !== '__lain') p.Hero = hv.value; }
+          if (!tr) tr = trs.filter(function (r) { return !r.querySelector('[data-f="StudentID"]').value && r.querySelector('[data-f="Pihak"]').value === p.Pihak; })[0];
+          var html = prow(p);
+          if (tr) tr.outerHTML = html; else tb.insertAdjacentHTML('beforeend', html);
+        });
+        msg.innerHTML = '<span style="color:var(--green,#16a34a)">' + pr.ok.length + ' pemain diisi' + (pr.ok.length ? ': ' + esc(pr.ok.map(function (p) { return p.IGN; }).join(', ')) : '') + '.</span> ' +
+          (pr.gagal.length ? '<br><span style="color:var(--red)">Tak dapat dibaca: ' + esc(pr.gagal.join(' · ')) + '</span>' : '') + ' Semak jadual sebelum simpan.';
+        return;
+      }
       var rm = t.closest('[data-rm]'); if (rm) { rm.closest('tr').remove(); return; }
       var sv = t.closest('[data-save]');
       if (!sv) return;
