@@ -264,6 +264,19 @@
   var ROLE_AB = { 'Roamer': 'ROAM', 'Jungler': 'JGL', 'Mid Laner': 'MID', 'EXP Laner': 'EXP', 'Gold Laner': 'GOLD', 'IGL (In-Game Leader)': 'IGL', 'Fragger / Assaulter': 'FRAG', 'Support': 'SUP', 'Sniper': 'SNP', 'Scout': 'SCT', 'Possession Game': 'POS', 'Quick Counter': 'QC', 'Long Ball Counter': 'LBC', 'Out Wide': 'WIDE', 'Long Ball': 'LB' };
   var STAT_AB = { MLBB: 'KDA', PUBG: 'AVK', EFOOTBALL: 'RAT' };
   var TIER_N = { prime: 'Skuad Utama', plat: 'Platinum', emas: 'Emas', perak: 'Perak', gangsa: 'Gangsa' };
+  var RICON = {
+    JGL: '<path d="M5 19c8 0 14-6 14-14C11 5 5 11 5 19zM5 19l7-7"/>',
+    GOLD: '<path d="M12 3v18M16.5 7c-1-1.1-2.6-1.7-4.5-1.7-2.5 0-4.3 1.2-4.3 3.2 0 4.6 9 2.4 9 7 0 2-1.9 3.3-4.6 3.3-2 0-3.7-.7-4.8-1.9"/>',
+    ROAM: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.6"/>',
+    MID: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+    EXP: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',
+    IGL: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    SNP: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+    FRAG: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+    SUP: '<path d="M12 21s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.6-7 10-7 10z"/>',
+    SCT: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>'
+  };
+  function roleIcon(r) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (RICON[roleAb(r)] || '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>') + '</svg>'; }
   function roleAb(r) { return ROLE_AB[r] || String(r || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || '—'; }
   function tierOf(c) { return c.utama ? 'prime' : c.skor >= 80 ? 'plat' : c.skor >= 65 ? 'emas' : c.skor >= 45 ? 'perak' : 'gangsa'; }
   /** c: { IGN, NamaPenuh, GameID, Role, RankTertinggi, Divisyen, kumpulan, kod, kapten, utama, skor, kda, winRate, hadir, xp, level, main, mvp, heroUtama, layak, foto } */
@@ -272,16 +285,18 @@
     var L = sl(c.Divisyen), t = tierOf(c);
     var ini = String(c.IGN || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?';
     var kump = c.kumpulan ? c.kumpulan.replace(/^KAGE /, '') : 'Pemain bebas';
-    var front = '<div class="pc-f">' +
-      '<div class="r"><b>' + esc(c.skor) + '</b><i>' + esc(roleAb(c.Role)) + '</i>' + glogo(c.Divisyen) + (c.kod ? '<span class="kod">' + esc(c.kod) + '</span>' : '') + '</div>' +
+    var gs = (CFG.GAMES[c.Divisyen] || {}).short || c.Divisyen || '';
+    var front = '<div class="pc-f"><i class="pnl"></i><i class="shine"></i>' +
+      '<div class="tab">' + roleIcon(c.Role) + '<span>' + esc(roleAb(c.Role)) + '</span></div>' +
+      '<div class="top">' + glogo(c.Divisyen) + (c.kod ? '<span class="kod">' + esc(c.kod) + '</span>' : '') + '</div>' +
       (c.kapten ? '<span class="cap" title="Kapten">C</span>' : '') +
-      '<div class="art">' + gwm(c.Divisyen, 'pcw') + avatar(c.Divisyen, c.IGN, '', Math.round(w * .44)) + '</div>' +
-      '<div class="nm"><h4>' + esc(c.IGN) + '</h4><div class="ln"></div><div class="sub">' + esc(gameName(c.Divisyen)) + '</div><div class="sub"><em>' + esc(kump) + '</em></div></div>' +
-      '<div class="tag">' + esc(TIER_N[t].toUpperCase()) + '</div></div>';
+      '<div class="art"><i class="halo"></i>' + gwm(c.Divisyen, 'pcw') + avatar(c.Divisyen, c.IGN, '', Math.round(w * .46)) + '</div>' +
+      '<div class="nm"><h4>' + esc(c.IGN) + '</h4><div class="ln"></div><span class="gm">' + esc(gs) + '</span>' +
+      '<div class="gp">' + esc(kump) + '</div><div class="tg">' + esc(TIER_N[t].toUpperCase()) + ' · ' + esc(c.skor || 0) + '</div></div></div>';
     var stats = [[c.kda, STAT_AB[c.Divisyen] || 'KDA'], [c.winRate, 'WIN'], [c.hadir, 'HDR'], [c.main, 'MAIN'], [c.mvp, 'MVP'], [c.xp, 'XP']];
     var rows = [['ID game', c.GameID || '—'], ['Role', c.Role || '—'], ['Rank', c.RankTertinggi || '—'], [L.hero, (c.heroUtama || []).slice(0, 2).join(', ') || '—'],
       ['Status', c.utama ? 'Skuad Utama' : (c.layak === false ? 'Disekat' : 'Aktif')]];
-    var back = '<div class="pc-f pc-b"><div class="ph">' + (c.foto ? '<img data-thumb="' + esc(c.foto) + '" alt="">' : '') + '<span class="ini">' + esc(ini) + '</span></div>' +
+    var back = '<div class="pc-f pc-b"><i class="pnl"></i><div class="ph">' + (c.foto ? '<img data-thumb="' + esc(c.foto) + '" alt="">' : '') + '<span class="ini">' + esc(ini) + '</span></div>' +
       '<div class="bk"><div class="fn">' + esc(c.NamaPenuh || '—') + '</div><div class="ig">' + esc(c.IGN) + (c.level ? ' · ' + esc(c.level) : '') + '</div>' +
       '<div class="st">' + stats.map(function (x) { return '<div><b>' + esc(x[0] || 0) + '</b><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>' +
       '<div class="dl">' + rows.map(function (x) { return '<div><span>' + esc(x[0]) + '</span><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div></div></div>';
