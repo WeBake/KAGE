@@ -743,9 +743,13 @@ var DEFAULT_SETTINGS = {
   SIJIL_PENANDATANGAN: 'Ust Wan Muhammad Taufiq', SIJIL_JAWATAN: 'Penasihat Kelab Alagom E-Sports (KAGE)',
   EMEL_TERIMA: 'Assalamualaikum {NAMA},\n\nTahniah! Permohonan anda untuk menyertai KAGE (divisyen {DIVISYEN}) telah DITERIMA.\n\nID ahli anda: {ID}\nPortal ahli: {PORTAL}\n\nKata laluan sementara akan diberikan oleh guru penasihat secara peribadi. Sila tukar kata laluan semasa log masuk pertama.\n\nSelamat datang ke KAGE. Jaga akademik, disiplin dan adab.\n\nGuru Penasihat KAGE',
   EMEL_TOLAK: 'Assalamualaikum {NAMA},\n\nTerima kasih kerana memohon menyertai KAGE (divisyen {DIVISYEN}). Untuk pengambilan kali ini, permohonan anda belum berjaya.\n\nJangan putus asa. Teruskan berlatih, jaga akademik, dan cuba lagi pada pengambilan akan datang.\n\nGuru Penasihat KAGE',
-  RETENSI_ALUMNI_BULAN: '12', RETENSI_PERMOHONAN_BULAN: '6', RETENSI_SS_BULAN: '12'
+  RETENSI_ALUMNI_BULAN: '12', RETENSI_PERMOHONAN_BULAN: '6', RETENSI_SS_BULAN: '12',
+  // Senarai pilihan borang scrim. Satu baris = satu kumpulan: "Kumpulan: a, b, c"
+  SENARAI_MLBB: 'Tank: Akai, Atlas, Barats, Baxia, Belerick, Edith, Franco, Fredrinn, Gatotkaca, Gloo, Grock, Hylos, Johnson, Khufra, Lolita, Tigreal, Uranus\nFighter: Aldous, Alpha, Alucard, Argus, Arlott, Aulus, Badang, Balmond, Bane, Chou, Cici, Dyrroth, Freya, Guinevere, Hilda, Jawhead, Julian, Khaleed, Lapu-Lapu, Leomord, Lukas, Martis, Masha, Minsitthar, Paquito, Phoveus, Roger, Ruby, Silvanna, Sora, Sun, Terizla, Thamuz, X.Borg, Yin, Yu Zhong, Zilong\nAssassin: Aamon, Benedetta, Fanny, Gusion, Hanzo, Hayabusa, Helcurt, Joy, Karina, Lancelot, Ling, Natalia, Nolan, Saber, Selena, Suyou\nMage: Alice, Aurora, Cecilion, Chang\'e, Cyclops, Esmeralda, Eudora, Gord, Harith, Harley, Kadita, Kagura, Lunox, Luo Yi, Lylia, Nana, Novaria, Odette, Pharsa, Vale, Valentina, Valir, Vexana, Xavier, Yve, Zetian, Zhask, Zhuxin\nMarksman: Beatrix, Brody, Bruno, Claude, Clint, Granger, Hanabi, Irithel, Ixia, Karrie, Kimmy, Layla, Lesley, Melissa, Miya, Moskov, Natan, Obsidia, Popol and Kupa, Wanwan, Yi Sun-shin\nSupport: Angela, Carmilla, Chip, Diggie, Estes, Faramis, Floryn, Kalea, Mathilda, Minotaur, Rafaela',
+  SENARAI_PUBG: 'AR: ACE32, AKM, AUG, Beryl M762, FAMAS, Groza, Honey Badger, M16A4, M416, Mk47 Mutant, QBZ, SCAR-L\nSMG: MP5K, P90, PP-19 Bizon, Tommy Gun, UMP45, UZI, Vector\nDMR: Mini14, Mk12, Mk14, QBU, SKS, SLR, VSS\nSniper: AMR, AWM, Kar98k, M24, Mosin-Nagant, Win94\nLMG: DP-28, M249, MG3\nShotgun: DBS, M1014, S12K, S1897, S686',
+  SENARAI_EFOOTBALL: 'Formasi: 3-1-4-2, 3-2-4-1, 3-4-1-2, 3-4-3, 3-5-2, 4-1-2-3, 4-1-4-1, 4-2-1-3, 4-2-2-2, 4-2-3-1, 4-3-1-2, 4-3-2-1, 4-3-3, 4-4-2, 4-5-1, 5-2-1-2, 5-3-2, 5-4-1'
 };
-var TEXT_SETTINGS = { SIJIL_PENANDATANGAN: 80, SIJIL_JAWATAN: 120, EMEL_TERIMA: 1800, EMEL_TOLAK: 1800, NAMA_KHAS_MLBB: 20, NAMA_KHAS_PUBG: 20, NAMA_KHAS_EFOOTBALL: 20, NAMA_SKUAD_UTAMA: 20 };
+var TEXT_SETTINGS = { SIJIL_PENANDATANGAN: 80, SIJIL_JAWATAN: 120, EMEL_TERIMA: 1800, EMEL_TOLAK: 1800, NAMA_KHAS_MLBB: 20, NAMA_KHAS_PUBG: 20, NAMA_KHAS_EFOOTBALL: 20, NAMA_SKUAD_UTAMA: 20, SENARAI_MLBB: 6000, SENARAI_PUBG: 3000, SENARAI_EFOOTBALL: 2000 };
 var _settingsCache = null;
 function settings_() {
   if (_settingsCache) return _settingsCache;
@@ -754,6 +758,18 @@ function settings_() {
   rows_('Tetapan').forEach(function (r) { if (Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS, r.Kunci)) o[r.Kunci] = r.Nilai; });
   _settingsCache = o;
   return o;
+}
+
+/** "Tank: A, B\nFighter: C" -> [['Tank',['A','B']],['Fighter',['C']]] */
+function senarai_(div) {
+  var txt = String(settings_()['SENARAI_' + div] || ''), out = [], seen = {};
+  txt.split(/\r?\n/).forEach(function (ln) {
+    if (!ln.trim()) return;
+    var i = ln.indexOf(':'), g = i > 0 ? ln.slice(0, i).trim() : 'Lain-lain', list = (i > 0 ? ln.slice(i + 1) : ln).split(',');
+    var names = list.map(function (x) { return x.trim().slice(0, 40); }).filter(function (x) { if (!x || seen[x.toLowerCase()]) return false; seen[x.toLowerCase()] = 1; return true; });
+    if (names.length) out.push([g.slice(0, 30), names.sort(function (a, b) { return a.localeCompare(b); })]);
+  });
+  return out;
 }
 
 function tingkatanOf_(p) {
@@ -1120,7 +1136,8 @@ function adminData_(b, s) {
       return m;
     }),
     akademik: s.role === 'superadmin' ? rows_('Akademik').map(strip_) : [],
-    permohonanBaru: s.role === 'superadmin' ? rows_('Permohonan').filter(function (a) { return a.Status === 'Baru'; }).length : 0
+    permohonanBaru: s.role === 'superadmin' ? rows_('Permohonan').filter(function (a) { return a.Status === 'Baru'; }).length : 0,
+    senarai: { MLBB: senarai_('MLBB'), PUBG: senarai_('PUBG'), EFOOTBALL: senarai_('EFOOTBALL') }
   };
 }
 

@@ -161,6 +161,7 @@ Sesi dalam tab **Kehadiran** kini ada **Jenis**: Latihan game, Latihan fizikal, 
 ## Log scrim
 
 Tab **Scrim**: rekod scrim dalaman, scrim luar atau custom tapisan, iaitu skor dan statistik setiap pemain (MLBB: K/D/A & hero; PUBG: kill/mati/assist & senjata; eFootball: gol/bolos/assist & formasi) serta MVP.
+- Hero / senjata / formasi dipilih dari **dropdown** (ikut role atau jenis senjata). Hero yang kerap dimain pemain itu keluar paling atas. Pilih *Lain (taip sendiri)* untuk yang tiada dalam senarai. Senarai diedit di **Tetapan → Senarai pilihan scrim** (tambah hero baharu bila dilancarkan).
 - Jadual **Statistik pemain** (main, win %, KDA, MVP, hero utama) boleh disusun, untuk bantu pilih skuad utama.
 - **PUBG**: rekod kedudukan squad (#/jumlah pasukan). #1 = **chicken dinner**, dikira menang. Statistik PUBG: kill, damage, revive; metrik utama purata kill.
 - XP: +2 main, +3 menang (chicken dinner untuk PUBG), +5 MVP.

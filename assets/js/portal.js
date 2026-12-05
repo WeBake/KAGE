@@ -2169,6 +2169,7 @@
     try { data = await A.call('SCRIMS'); } catch (e) { view.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
     var div = ST.scDiv || 'MLBB', L = sl(div), sortK = ST.scSort || 'kda';
     var pemain = data.pemain.filter(function (p) { return p.Divisyen === div; }).sort(function (a, b) { return (b[sortK] || 0) - (a[sortK] || 0); });
+    ST.scHero = {}; data.pemain.forEach(function (p) { ST.scHero[p.StudentID] = p.heroUtama || []; });
     var scrims = data.scrims.filter(function (x) { return x.Divisyen === div; });
     view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Log scrim</h2><div class="row"><div class="arena-filter" style="margin:0">' +
       Object.keys(CFG.GAMES).map(function (g) { return '<button data-div="' + g + '" class="' + (div === g ? 'on' : '') + '">' + esc(CFG.GAMES[g].short) + '</button>'; }).join('') +
@@ -2209,10 +2210,21 @@
     var div = x.Divisyen, L = sl(div);
     var studs = ST.adm.students.filter(function (s2) { return s2.Status !== 'Alumni' && s2.Divisyen === div; });
     var teams = ST.adm.pasukan.filter(function (p) { return p.Divisyen === div; }).map(function (p) { return p.NamaPasukan; });
+    var senarai = ((ST.adm && ST.adm.senarai) || {})[div] || [], semua = {};
+    senarai.forEach(function (g) { g[1].forEach(function (h) { semua[h] = 1; }); });
+    // Dropdown hero/senjata/formasi: kerap dimain pemain di atas, kemudian ikut kumpulan (role / jenis senjata)
+    function heroSel(sid, val) {
+      var kerap = ((ST.scHero || {})[sid] || []).filter(function (h) { return semua[h]; }), o = '<option value="">— ' + esc(L.hero.toLowerCase()) + ' —</option>';
+      if (val && !semua[val]) o += '<option selected>' + esc(val) + '</option>';
+      if (kerap.length) o += '<optgroup label="Kerap dimain">' + kerap.map(function (h) { return '<option value="' + esc(h) + '"' + (h === val ? ' selected' : '') + '>' + esc(h) + '</option>'; }).join('') + '</optgroup>';
+      var sel = !kerap.length || kerap.indexOf(val) < 0;
+      o += senarai.map(function (g) { return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (h) { return '<option value="' + esc(h) + '"' + (sel && h === val ? ' selected' : '') + '>' + esc(h) + '</option>'; }).join('') + '</optgroup>'; }).join('');
+      return '<select class="inp" data-f="Hero" style="margin:0;width:150px">' + o + '<option value="__lain">Lain (taip sendiri)…</option></select>';
+    }
     function prow(p) {
       return '<tr><td><select class="inp" data-f="StudentID" style="margin:0;min-width:150px"><option value="">— pemain —</option>' + studs.map(function (s2) { return '<option value="' + esc(s2.StudentID) + '"' + (p.StudentID === s2.StudentID ? ' selected' : '') + '>' + esc(s2.IGN) + '</option>'; }).join('') + '</select></td>' +
         '<td><select class="inp" data-f="Pihak" style="margin:0;width:70px"><option' + (p.Pihak !== 'B' ? ' selected' : '') + '>A</option><option' + (p.Pihak === 'B' ? ' selected' : '') + '>B</option></select></td>' +
-        '<td><input class="inp" data-f="Hero" value="' + esc(p.Hero || '') + '" style="margin:0;width:120px"></td>' +
+        '<td>' + (senarai.length ? heroSel(p.StudentID, p.Hero || '') : '<input class="inp" data-f="Hero" value="' + esc(p.Hero || '') + '" style="margin:0;width:120px">') + '</td>' +
         ['K', 'D', 'A'].map(function (k) { return '<td><input class="inp" data-f="' + k + '" inputmode="numeric" value="' + esc(p[k] || '') + '" style="margin:0;width:58px;text-align:center"></td>'; }).join('') +
         '<td style="text-align:center"><input type="radio" name="mvp"' + (p.MVP === 'Ya' ? ' checked' : '') + '></td><td><button class="btn dark xs" data-rm type="button">' + ic('trash') + '</button></td></tr>';
     }
@@ -2249,6 +2261,16 @@
     // pilih kumpulan: isi baris pemain pihak itu dengan ahli kumpulan (jika belum diisi)
     m.body.addEventListener('change', function (e) {
       if (e.target.matches('[data-s="Jenis"]')) return ligaMode();
+      if (e.target.matches('select[data-f="Hero"]') && e.target.value === '__lain') {
+        var inp = document.createElement('input'); inp.className = 'inp'; inp.dataset.f = 'Hero'; inp.maxLength = 40; inp.placeholder = 'Taip ' + L.hero.toLowerCase(); inp.style.cssText = 'margin:0;width:150px';
+        e.target.replaceWith(inp); inp.focus(); return;
+      }
+      if (e.target.matches('[data-f="StudentID"]') && senarai.length) {
+        // pemain bertukar: susun semula "Kerap dimain" untuk pemain itu
+        var hs = e.target.closest('tr').querySelector('select[data-f="Hero"]');
+        if (hs) hs.outerHTML = heroSel(e.target.value, hs.value);
+        return;
+      }
       var side = e.target.matches('[data-s="TeamA"]') ? 'A' : e.target.matches('[data-s="TeamB"]') ? 'B' : '';
       if (!side) return;
       var g = kump.filter(function (k) { return k.TeamID === e.target.value; })[0];
@@ -2376,6 +2398,8 @@
         { k: 'NAMA_SKUAD_UTAMA', l: 'Nama Skuad Utama' }, { k: 'LIGA_MULA', l: 'Liga musim ini bermula', t: 'date', hint: 'Kosong = 1 Januari tahun semasa' }]],
       ['Disiplin', 'Rekod mencarut ketika bermain. Lebih daripada had dalam tahun semasa = disekat daripada pertandingan.', [
         { k: 'DISIPLIN_XP', l: 'XP ditolak setiap kesalahan', t: 'number' }, { k: 'DISIPLIN_HAD', l: 'Had mencarut setahun', t: 'number', hint: 'Disekat bila melebihi nilai ini' }]],
+      ['Senarai pilihan scrim', 'Pilihan dropdown dalam borang scrim. Satu baris = satu kumpulan, format "Kumpulan: nama, nama, nama". Tambah hero baharu di sini bila dilancarkan.', [
+        { k: 'SENARAI_MLBB', l: 'Hero MLBB (ikut role)', t: 'textarea', full: 1 }, { k: 'SENARAI_PUBG', l: 'Senjata PUBG (ikut jenis)', t: 'textarea', full: 1 }, { k: 'SENARAI_EFOOTBALL', l: 'Formasi eFootball', t: 'textarea', full: 1 }]],
       ['Sijil', 'Nama & jawatan pada sijil penyertaan/pencapaian.', [{ k: 'SIJIL_PENANDATANGAN', l: 'Penandatangan' }, { k: 'SIJIL_JAWATAN', l: 'Jawatan' }]],
       ['Yuran ahli', 'Jumlah yuran tahunan. 0 = tiada yuran (status yuran tidak dipaparkan kepada pelajar).', [{ k: 'YURAN_TAHUNAN', l: 'Yuran tahunan (RM)', t: 'number' }]],
       ['Emel keputusan permohonan', 'Dihantar dari akaun Google pemilik Sheet. Ganti automatik: {NAMA} {IGN} {DIVISYEN} {ID} {PORTAL}. Kata laluan tidak pernah dihantar melalui emel.', [{ k: 'EMEL_TERIMA', l: 'Emel: diterima', t: 'textarea', full: 1 }, { k: 'EMEL_TOLAK', l: 'Emel: ditolak', t: 'textarea', full: 1 }]]
