@@ -134,7 +134,7 @@ Tab **Pasukan** (admin & superadmin). Klik **Sediakan / kemas kini kumpulan** se
 Setiap pemain ada kad gaya "ultimate card" yang boleh di-flip (tekan atau Enter).
 - **Depan:** skor prestasi, role, logo game, kod kumpulan, IGN, divisyen dan nama kumpulan. Tanda C untuk kapten.
 - **Belakang:** nama penuh, foto profil, 6 statistik (KDA/purata kill, win %, kehadiran, perlawanan, MVP, XP), ID game, role, rank, hero/senjata utama dan status.
-- Warna kad ikut tahap: Skuad Utama (biru bintang), Elite 80+, Emas 65+, Perak 45+, Gangsa.
+- Warna kad ikut tahap: Skuad Utama (biru bintang), Platinum 80+, Emas 65+, Perak 45+, Gangsa.
 - Pelajar nampak kad ahli divisyen sendiri sahaja (tab Utama dan Pasukan). Admin nampak semua dalam tab Pasukan.
 
 ## Liga dalaman

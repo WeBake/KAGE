@@ -263,9 +263,9 @@
   /* ---------- Kad pemain (flip) ---------- */
   var ROLE_AB = { 'Roamer': 'ROAM', 'Jungler': 'JGL', 'Mid Laner': 'MID', 'EXP Laner': 'EXP', 'Gold Laner': 'GOLD', 'IGL (In-Game Leader)': 'IGL', 'Fragger / Assaulter': 'FRAG', 'Support': 'SUP', 'Sniper': 'SNP', 'Scout': 'SCT', 'Possession Game': 'POS', 'Quick Counter': 'QC', 'Long Ball Counter': 'LBC', 'Out Wide': 'WIDE', 'Long Ball': 'LB' };
   var STAT_AB = { MLBB: 'KDA', PUBG: 'AVK', EFOOTBALL: 'RAT' };
-  var TIER_N = { prime: 'Skuad Utama', elite: 'Elite', emas: 'Emas', perak: 'Perak', gangsa: 'Gangsa' };
+  var TIER_N = { prime: 'Skuad Utama', plat: 'Platinum', emas: 'Emas', perak: 'Perak', gangsa: 'Gangsa' };
   function roleAb(r) { return ROLE_AB[r] || String(r || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || '—'; }
-  function tierOf(c) { return c.utama ? 'prime' : c.skor >= 80 ? 'elite' : c.skor >= 65 ? 'emas' : c.skor >= 45 ? 'perak' : 'gangsa'; }
+  function tierOf(c) { return c.utama ? 'prime' : c.skor >= 80 ? 'plat' : c.skor >= 65 ? 'emas' : c.skor >= 45 ? 'perak' : 'gangsa'; }
   /** c: { IGN, NamaPenuh, GameID, Role, RankTertinggi, Divisyen, kumpulan, kod, kapten, utama, skor, kda, winRate, hadir, xp, level, main, mvp, heroUtama, layak, foto } */
   function pcard(c, w, below) {
     w = w || 200;
