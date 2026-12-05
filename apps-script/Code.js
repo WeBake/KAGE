@@ -346,7 +346,7 @@ function readTable_(name) {
     for (var j = 0; j < head.length; j++) {
       var x = v[i][j];
       o[head[j]] = (x === null || x === undefined) ? '' :
-        (Object.prototype.toString.call(x) === '[object Date]' ? fmt_(x, 'yyyy-MM-dd') : String(x));
+        (Object.prototype.toString.call(x) === '[object Date]' ? dateCell_(x) : String(x));
     }
     if (o[key] !== '') rows.push(o);
   }
@@ -375,6 +375,7 @@ var LONG_CELL = { MediaThumb: 49000, Sesi: 30000 };
 function clean_(v, max) {
   var s = String(v === null || v === undefined ? '' : v).trim().slice(0, max || 2000);
   if (/^[=+\-@]/.test(s)) s = "'" + s; // neutralkan formula
+  else if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) s = "'" + s; // simpan masa sebagai teks, bukan nilai masa Sheets
   return s;
 }
 
@@ -404,6 +405,17 @@ function deleteWhere_(name, pred) {
 function strip_(o) { var c = {}; for (var k in o) if (k !== '_row') c[k] = o[k]; return c; }
 function pick_(o, keys) { var c = {}; keys.forEach(function (k) { c[k] = o[k] === undefined ? '' : o[k]; }); return c; }
 function fmt_(d, f) { return Utilities.formatDate(d, TZ, f); }
+/** Sheets tukar "19:00" jadi nilai masa (tarikh 1899-12-30). Pulangkan HH:mm untuk sel masa sahaja. */
+var _ssTz = null;
+function dateCell_(x) {
+  if (x.getFullYear() < 1901) {
+    if (!_ssTz) { try { _ssTz = ss_().getSpreadsheetTimeZone() || TZ; } catch (e) { _ssTz = TZ; } }
+    // zon waktu tahun 1899 ada offset bersaat (LMT); bundarkan ke minit terdekat
+    var t = Utilities.formatDate(x, _ssTz, 'HH:mm:ss').split(':'), m = Number(t[0]) * 60 + Number(t[1]) + (Number(t[2]) >= 30 ? 1 : 0);
+    return ('0' + Math.floor(m / 60) % 24).slice(-2) + ':' + ('0' + m % 60).slice(-2);
+  }
+  return fmt_(x, 'yyyy-MM-dd');
+}
 function today_() { return fmt_(new Date(), 'yyyy-MM-dd'); }
 function now_() { return fmt_(new Date(), 'yyyy-MM-dd HH:mm:ss'); }
 function newId_(prefix) { return prefix + Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase(); }

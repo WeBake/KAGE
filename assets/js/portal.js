@@ -9,6 +9,7 @@
   var ST = { role: null, name: null, tab: null, d: null, adm: null, full: null, users: null, audit: null, lbScope: 'semua' };
 
   /* ============================== UTIL ============================== */
+  function localToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function esc(v) {
     return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -1100,7 +1101,7 @@
       if (m) { m.textContent = m.dataset.ic || '—'; return; }
       var act = t.closest('[data-act]');
       if (act && act.dataset.act === 'csv') {
-        downloadCSV('KAGE_ahli_' + new Date().toISOString().slice(0, 10), list, [['StudentID', 'ID'], ['NamaPenuh', 'Nama Penuh'], ['Divisyen', 'Divisyen'], ['IGN', 'IGN'], ['GameID', 'ID Game'], ['Role', 'Role'], ['RankTertinggi', 'Rank Tertinggi'], ['IC', 'No IC'], ['TarikhLahir', 'Tarikh Lahir'], ['Umur', 'Umur'], ['Kelas', 'Kelas'], ['TelPelajar', 'Tel Pelajar'], ['TelIbuBapa', 'Tel Ibu Bapa'], ['Email', 'Emel'], ['ConsentIbuBapa', 'Kebenaran Ibu Bapa'], ['Status', 'Status']]);
+        downloadCSV('KAGE_ahli_' + localToday(), list, [['StudentID', 'ID'], ['NamaPenuh', 'Nama Penuh'], ['Divisyen', 'Divisyen'], ['IGN', 'IGN'], ['GameID', 'ID Game'], ['Role', 'Role'], ['RankTertinggi', 'Rank Tertinggi'], ['IC', 'No IC'], ['TarikhLahir', 'Tarikh Lahir'], ['Umur', 'Umur'], ['Kelas', 'Kelas'], ['TelPelajar', 'Tel Pelajar'], ['TelIbuBapa', 'Tel Ibu Bapa'], ['Email', 'Emel'], ['ConsentIbuBapa', 'Kebenaran Ibu Bapa'], ['Status', 'Status']]);
         toast('CSV dimuat turun. Simpan dengan selamat & padam bila tak perlu.'); return;
       }
       if (act && act.dataset.act === 'import') return bulkImport();
@@ -1260,7 +1261,7 @@
         out.innerHTML = '<div class="card"><h3>Selesai</h3><p class="small"><b>' + fin.ok + '</b> ahli didaftarkan. Kata laluan sementara dipaparkan <b>sekali sahaja</b>. Muat turun senarai akaun sekarang dan edarkan secara peribadi, kemudian <b>padam fail tersebut</b>.</p>' +
           '<button class="btn" data-acc>' + ic('down') + ' Muat turun senarai akaun (ID + kata laluan sementara)</button>' + table(fin, true) + '</div>';
         out.querySelector('[data-acc]').onclick = function () {
-          downloadCSV('Akaun_KAGE_SULIT_' + new Date().toISOString().slice(0, 10), acc, [['StudentID', 'ID Ahli'], ['NamaPenuh', 'Nama'], ['IGN', 'IGN'], ['Divisyen', 'Divisyen'], ['tempPassword', 'Kata Laluan Sementara']]);
+          downloadCSV('Akaun_KAGE_SULIT_' + localToday(), acc, [['StudentID', 'ID Ahli'], ['NamaPenuh', 'Nama'], ['IGN', 'IGN'], ['Divisyen', 'Divisyen'], ['tempPassword', 'Kata Laluan Sementara']]);
         };
         ST.full = null; refresh();
       };
@@ -2021,7 +2022,7 @@
     var studs = ST.adm.students.filter(function (x) { return x.Status !== 'Alumni' && (div === 'SEMUA' || x.Divisyen === div); });
     var cnt = {};
     r.ringkasan.forEach(function (x) { cnt[x.StudentID] = x; });
-    var today = new Date().toISOString().slice(0, 10);
+    var today = localToday();
     view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Disiplin</h2><div class="arena-filter" style="margin:0">' +
       [['SEMUA', 'Semua']].concat(Object.keys(CFG.GAMES).map(function (g) { return [g, CFG.GAMES[g].short]; })).map(function (g) { return '<button data-div="' + g[0] + '" class="' + (div === g[0] ? 'on' : '') + '">' + esc(g[1]) + '</button>'; }).join('') + '</div></div>' +
       '<p class="small muted" style="margin-top:-4px">Setiap rekod tolak <b>' + esc(r.xp) + ' XP</b>. Lebih daripada <b>' + esc(r.had) + '</b> rekod mencarut dalam tahun semasa = disekat automatik daripada pertandingan walaupun XP tinggi. Kiraan bermula semula setiap 1 Januari. Nilai ini boleh diubah di Tetapan (superadmin).</p>' +
@@ -2079,14 +2080,15 @@
     view.innerHTML = spinner();
     var list;
     try { list = await A.call('SESSIONS'); } catch (e) { view.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
-    var today = new Date().toISOString().slice(0, 10);
+    var today = localToday();
     view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Kehadiran</h2><button class="btn sm" data-add>' + ic('plus') + ' Sesi baharu</button></div>' +
       '<p class="small muted" style="margin-top:-4px">Buka sesi → klik <b>Papar QR</b> di projektor/skrin. Pelajar imbas dengan kamera telefon (perlu log masuk portal). Kod sama sepanjang sesi; daftar selepas waktu lewat dikira <b>Lewat</b> dan XP dikurangkan. QR tutup automatik selepas waktu tamat. Lepas kehadiran diambil, klik <b>Pasukan</b> untuk susun pasukan ikut role ahli yang hadir.</p>' +
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tarikh</th><th>Sesi</th><th>Div</th><th>Masa</th><th>Hadir</th><th>Status</th><th></th></tr></thead><tbody>' +
       (list.length ? list.map(function (x) {
         return '<tr><td>' + esc(fmtD(x.Tarikh)) + '</td><td><b>' + esc(x.Tajuk) + '</b><div class="small muted">' + jenisSesi(x.Jenis) + ' · ' + esc(x.XP) + ' XP</div></td><td>' + esc(gameName(x.Divisyen)) + '</td><td>' + esc(x.Mula || '-') + (x.Tamat ? '–' + esc(x.Tamat) : '') + '</td>' +
           '<td><b>' + esc(x.hadir) + '</b>/' + esc(x.jumlah) + '</td><td>' + statusChip(x.Status) + '</td>' +
-          '<td class="act">' + (x.Status === 'Dibuka' && x.Tarikh === today ? '<button class="btn xs" data-qr="' + esc(x.SesiID) + '">' + ic('eye') + ' Papar QR</button> ' : '') +
+          '<td class="act">' + (x.Status === 'Dibuka' && x.Tarikh === today ? '<button class="btn xs" data-qr="' + esc(x.SesiID) + '">' + ic('eye') + ' Papar QR</button> ' :
+            x.Status === 'Dibuka' && x.Tarikh > today ? '<button class="btn dark xs" disabled title="QR hanya boleh dipapar pada hari sesi" style="opacity:.55">' + ic('eye') + ' QR pada ' + esc(fmtD(x.Tarikh)) + '</button> ' : '') +
           '<button class="btn dark xs" data-ros="' + esc(x.SesiID) + '">' + ic('list') + ' Senarai</button> ' + (x.Jenis === 'Latihan game' ? '<button class="btn dark xs" data-tm="' + esc(x.SesiID) + '">' + ic('users') + ' Pasukan</button> ' : '') + '<button class="btn dark xs" data-ed="' + esc(x.SesiID) + '">' + ic('edit') + '</button> <button class="btn dark xs" data-del="' + esc(x.SesiID) + '">' + ic('trash') + '</button></td></tr>';
       }).join('') : '<tr><td colspan="7"><div class="empty">Belum ada sesi. Cipta sesi untuk latihan Sabtu ini.</div></td></tr>') + '</tbody></table></div>';
     function form(data) {
@@ -2198,7 +2200,7 @@
       var ssb = t.closest('[data-ss]'); if (ssb) return lightbox(ssb.dataset.ss, 'Screenshot bukti scrim', '');
       var so = t.closest('[data-sort]'); if (so) { ST.scSort = so.dataset.sort; return aScrim(view); }
       var kump = (data.kumpulan || []).filter(function (g) { return g.Divisyen === div; });
-      if (t.closest('[data-add]')) return scrimForm({ Divisyen: div, Tarikh: new Date().toISOString().slice(0, 10), Jenis: kump.some(function (g) { return g.Ahli; }) ? 'Liga dalaman' : 'Scrim dalaman', pemain: [] }, view, kump);
+      if (t.closest('[data-add]')) return scrimForm({ Divisyen: div, Tarikh: localToday(), Jenis: kump.some(function (g) { return g.Ahli; }) ? 'Liga dalaman' : 'Scrim dalaman', pemain: [] }, view, kump);
       var ed = t.closest('[data-ed]'); if (ed) return scrimForm(data.scrims.filter(function (x) { return x.ScrimID === ed.dataset.ed; })[0], view, kump);
       var dl = t.closest('[data-del]');
       if (dl) { if (!(await confirmBox('Padam rekod scrim ini? XP berkaitan akan ditarik balik.', 'Padam'))) return; await A.call('DELETE_SCRIM', { id: dl.dataset.del }); toast('Dipadam'); aScrim(view); }
@@ -2434,8 +2436,8 @@
     view.querySelector('#kw-y').onchange = function (e) { ST.kwTahun = e.target.value; aKewangan(view); };
     view.onclick = async function (e) {
       var t = e.target;
-      var ad = t.closest('[data-add]'); if (ad) return form({ Jenis: ad.dataset.add, Tarikh: new Date().toISOString().slice(0, 10) });
-      var by = t.closest('[data-bayar]'); if (by) return form({ Jenis: 'Masuk', Kategori: 'Yuran ahli', Tarikh: new Date().toISOString().slice(0, 10), StudentID: by.dataset.bayar, Jumlah: by.dataset.amt, Perkara: 'Yuran ahli ' + tahun, Kaedah: 'Tunai' });
+      var ad = t.closest('[data-add]'); if (ad) return form({ Jenis: ad.dataset.add, Tarikh: localToday() });
+      var by = t.closest('[data-bayar]'); if (by) return form({ Jenis: 'Masuk', Kategori: 'Yuran ahli', Tarikh: localToday(), StudentID: by.dataset.bayar, Jumlah: by.dataset.amt, Perkara: 'Yuran ahli ' + tahun, Kaedah: 'Tunai' });
       var ed = t.closest('[data-ed]'); if (ed) return form(f.rows.filter(function (x) { return x.TxID === ed.dataset.ed; })[0]);
       var rs = t.closest('[data-resit]'); if (rs) return lightbox(rs.dataset.resit, 'Resit', '');
       var dl = t.closest('[data-del]');
