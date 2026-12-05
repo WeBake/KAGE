@@ -645,3 +645,11 @@ table.tbl td.act { white-space: nowrap; text-align: right; }
 .sync { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; background: var(--navy, #17162b); color: #fff; font-size: 12px; font-weight: 700; box-shadow: 0 6px 18px rgba(0, 0, 0, .2); }
 .sync i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .3); border-top-color: var(--or); animation: sp .8s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .loader .lg img, .loader .lg i, .loader .lbar b, .sync i { animation-duration: 3s; } }
+
+/* Nama penuh kelab di header; singkatan KAGE pada skrin sempit */
+.brand .b-short { display: none; }
+.nav .brand b, .app-top .brand b { letter-spacing: .04em; white-space: nowrap; text-transform: uppercase; }
+.nav .brand { flex-shrink: 0; }
+.nav .brand .b-full { display: block; font-size: 17px; line-height: 1.02; white-space: normal; max-width: 130px; }
+@media (max-width: 1100px) { .nav .brand .b-full { display: none; } .nav .brand .b-short { display: inline; } }
+@media (max-width: 860px) { .app-top .brand .b-full { display: none; } .app-top .brand .b-short { display: inline; } }

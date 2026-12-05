@@ -1020,7 +1020,7 @@
       tile('users', aktif.length, 'Ahli aktif', Object.keys(divCount).map(function (k) { return gameName(k) + ' ' + divCount[k]; }).join(' · ')) +
       tile('upload', pend.length, 'SS menunggu semakan', 'Tab Latihan') +
       tile('trophy', minat.length, 'Permohonan pertandingan', 'Perlu disahkan') +
-      tile('lock', sek.length, 'Ahli tidak layak', 'Sekatan / tiada kebenaran ibu bapa') +
+      tile('lock', sek.length, 'Ahli tidak layak', 'Sekatan / disiplin') +
       '</div>' +
       '<div class="grid g2" style="margin-top:16px">' +
       '<div class="card"><h3>Permohonan pertandingan</h3>' + (minat.length ? minat.slice(0, 10).map(function (p) {
