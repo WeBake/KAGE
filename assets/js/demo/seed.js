@@ -20,6 +20,8 @@
     }
     user('SUPERADMIN', 'superadmin', '', 'Cikgu Penasihat');
     user('PENGURUS', 'admin', '', 'Pengurus MLBB');
+    G.upsert_('Users', { Username: 'PENGURUS', Divisyen: 'MLBB' });
+    user('JURULATIH', 'admin', '', 'Jurulatih (semua divisyen)');
 
     var S = [
       ['KG0001', 'AHMAD HAZIQ BIN ROSLAN', 'MLBB', 'Hzq.Shadow', '128844551 (2201)', 'Jungler', 'Mythical Glory', '100314-10-5521', '4 Ibnu Sina'],
@@ -197,6 +199,17 @@
       G.saveTx_({ data: { Tarikh: yr2 + '-02-01', Jenis: 'Masuk', Kategori: 'Yuran ahli', Perkara: 'Yuran ahli ' + yr2, Jumlah: '20', StudentID: sid, Kaedah: 'Tunai' } }, sa3);
     });
     G.upsert_('Permohonan', { AppID: 'AP-DEMO0', Email: 'aiman.contoh@contoh.edu.my' });
+
+    // Laporan latihan, jadual mingguan & cadangan Skuad Utama (rekaan)
+    var pg = { u: 'PENGURUS', role: 'admin', div: 'MLBB' };
+    G.saveReport_({ data: { SesiID: 'SS-DEMO1', Fokus: 'Rotasi awal permainan dan kawalan turtle minit 2-4.', Menonjol: ['KG0001', 'KG0004'], Kelemahan: 'Komunikasi lambat bila team fight di lane bawah. Roamer kerap tinggal Gold Laner.', Tindakan: 'Drill 15 minit panggilan rotasi minggu depan. Roamer ikut Gold Laner sampai minit 3.' } }, pg);
+    G.saveReport_({ data: { SesiID: 'SS-DEMO2', Fokus: 'Draft pick lawan komposisi tank berat.', Menonjol: ['KG0002'], Kelemahan: 'Ban phase tak dirancang awal.', Tindakan: 'Kapten sediakan senarai ban 3 hero sebelum scrim.' } }, pg);
+    G.saveSchedule_({ data: { Hari: '6', Divisyen: 'MLBB', Tajuk: 'Latihan mingguan Sabtu', Jenis: 'Latihan game', Mula: '08:00', Tamat: '10:00', XP: '5' } }, pg);
+    G.saveSchedule_({ data: { Hari: '3', Divisyen: 'SEMUA', Tajuk: 'Latihan fizikal Rabu', Jenis: 'Latihan fizikal', Mula: '16:30', Tamat: '17:30', XP: '8' } }, sa3);
+    var uMl = G.rows_('Pasukan').filter(function (t) { return t.Divisyen === 'MLBB' && t.Jenis === 'Skuad Utama'; })[0];
+    if (uMl && !uMl.Ahli) G.upsert_('Pasukan', { TeamID: uMl.TeamID, Ahli: 'KG0001,KG0002,KG0003,KG0004,KG0010' });
+    G.proposeSquad_({ studentId: 'KG0005', tindakan: 'Masuk', justifikasi: 'Kehadiran penuh 3 minggu, KDA scrim naik dan boleh main EXP dan Jungler. Sesuai jadi simpanan.' }, pg);
+    G.proposeSquad_({ studentId: 'KG0003', tindakan: 'Keluar', justifikasi: 'Rekod disiplin mencarut minggu ini dan kehadiran latihan menurun. Rehat dahulu dari Skuad Utama.' }, pg);
 
     // Alumni lama untuk demo pembersihan PDPA
     G.upsert_('Pelajar', { StudentID: 'KG0099', NamaPenuh: 'ALUMNI CONTOH BIN LAMA', Divisyen: 'MLBB', IGN: 'OldBoy', Status: 'Alumni', TarikhAlumni: d(-420), Tingkatan: '5', ConsentIbuBapa: 'Ya' });

@@ -119,13 +119,26 @@ Tab **Kehadiran** (admin & superadmin): cipta sesi (tarikh, masa, XP) → **Papa
 - **Susunan pasukan latihan**: butang **Pasukan** pada sesi menyusun ahli yang hadir sahaja ikut role (MLBB 5 role, PUBG squad 4 dengan seorang IGL, eFootball pasangan 1v1), diseimbangkan ikut XP. Role yang tiada pemain diisi off-role. Susun semula bila ada yang lewat masuk. Pelajar nampak pasukan mereka dalam tab Latihan.
 - Bila kumpulan tetap sudah dibentuk, susunan ikut kumpulan: ahli yang hadir kekal dalam kumpulan sendiri, kumpulan yang kurang orang dapat pemain **pinjam** ikut role kosong, dan baki jadi KAGE CAMPURAN.
 
+## Jadual mingguan & laporan latihan
+
+- **Jadual mingguan** (tab Kehadiran → Jadual mingguan): set latihan tetap, contohnya setiap Sabtu 08:00–10:00 untuk MLBB. Sistem cipta sesi untuk 7 hari akan datang secara automatik (bila tab Kehadiran atau dashboard pelajar dibuka, sekali sehari, dan terus bila jadual disimpan). Sesi auto ditanda "auto".
+- Cuti umum atau latihan dibatalkan: padam sesi auto tarikh itu. Tarikh itu dilangkau dan tidak dicipta semula.
+- Edit jadual: sesi auto akan datang yang belum ada kehadiran dicipta semula ikut masa baharu. Rekod lepas tidak disentuh.
+- Pelajar nampak jadual tetap dalam tab Latihan.
+- **Laporan latihan**: selepas sesi, klik **Laporan** pada sesi itu (tab Kehadiran) atau tab **Laporan latihan**. Isi apa yang dilatih, pemain menonjol (dari senarai yang hadir sahaja), kelemahan pasukan dan tindakan seterusnya. Guru penasihat baca ringkasan ikut minggu. Ringkasan admin tunjuk berapa sesi 2 minggu lepas belum ada laporan.
+
+## Pengurus ikut divisyen
+
+Tab **Pengguna** → **Peranan**: pilih divisyen untuk akaun admin. Admin yang diikat (contohnya MLBB) hanya nampak dan urus pelajar, sesi, scrim, disiplin, pasukan, SS, pertandingan dan maklum balas divisyen itu. Sesi/pertandingan "Semua divisyen" boleh dilihat tetapi hanya superadmin boleh ubah. Tab Organisasi disorok untuk pengurus divisyen. Semakan dibuat di server, bukan sekadar sorok butang. Biar kosong = semua divisyen (macam sebelum ni). Pengurus perlu log masuk semula selepas divisyen ditukar.
+
 ## Kumpulan tetap & Skuad Utama
 
 Tab **Pasukan** (admin & superadmin). Klik **Sediakan / kemas kini kumpulan** sekali untuk setiap divisyen. Ini cipta 4 kumpulan tetap (KAGE ALPHA, BETA, CHARLIE, DELTA + nama khas divisyen, contohnya KAGE ALPHA LEGION) dan satu Skuad Utama (contohnya KAGE PRIME LEGION).
 - Saiz maksimum = saiz pasukan game + 1 simpanan: MLBB 6, PUBG 5, eFootball 2. Seorang pemain hanya dalam satu kumpulan.
 - Pengurus lantik **kapten** setiap kumpulan (butang Kapten). Kapten susun ahli kumpulan sendiri dari portal pelajar (tab Pasukan → Panel kapten): ambil pemain bebas, keluarkan ahli. Kapten tak boleh keluarkan diri sendiri. Kapten boleh dipilih dari ahli kumpulan atau terus dari pemain bebas (auto masuk kumpulan).
 - Pasukan lama yang dicipta manual di "Pasukan lain" dengan nama `KAGE ALPHA ...` / `KAGE BETA ...` dsb. akan diambil alih jadi kumpulan tetap (ahli dikekalkan) bila klik **Sediakan / kemas kini kumpulan**. Set nama khas di Tetapan dahulu supaya nama tak ditukar.
-- **Skuad Utama** dipilih pengurus sahaja (butang Pilih Skuad Utama), first choice untuk kejohanan besar. Pemain disekat tak boleh dipilih. Dalam tab Pertandingan → Peserta, butang **Tambah Skuad Utama** masukkan semua ahli skuad yang layak sekali gus.
+- **Skuad Utama** ditukar oleh guru penasihat (superadmin, butang Pilih Skuad Utama), first choice untuk kejohanan besar. Pemain disekat tak boleh dipilih. Dalam tab Pertandingan → Peserta, butang **Tambah Skuad Utama** masukkan semua ahli skuad yang layak sekali gus.
+- **Cadangan Skuad Utama**: pengurus (admin) tidak ubah Skuad Utama terus. Klik **Cadang perubahan**, pilih Masuk atau Keluar, dan tulis justifikasi. Guru penasihat nampak cadangan bersama skor prestasi, KDA dan kehadiran pemain, kemudian **Lulus** (Skuad Utama dikemas kini terus) atau **Tolak** dengan komen. Kalau skuad penuh, luluskan cadangan keluar dahulu.
 - **Perlumbaan Skuad Utama**: setiap pemain ada skor prestasi 0–100 = 30% KDA scrim + 20% win rate scrim + 25% kehadiran latihan + 25% XP. Pelajar nampak ranking ni dalam divisyen sendiri, jadi mereka tahu apa perlu dikejar.
 - Nama khas dan nama Skuad Utama boleh ditukar di **Tetapan** (superadmin), kemudian klik Sediakan semula untuk namakan semula.
 

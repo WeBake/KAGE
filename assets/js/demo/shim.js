@@ -5,7 +5,7 @@
  */
 (function (G) {
   'use strict';
-  var KEY = 'kage_demo_db_v12';
+  var KEY = 'kage_demo_db_v13';
   var db = null;
 
   function load() {
@@ -97,7 +97,7 @@
     }
   };
 
-  G.LockService = { getScriptLock: function () { return { waitLock: function () { }, releaseLock: function () { } }; } };
+  G.LockService = { getScriptLock: function () { return { waitLock: function () { }, tryLock: function () { return true; }, releaseLock: function () { } }; } };
 
   /* ---------- SHA-256 segerak (untuk computeDigest) ---------- */
   var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
