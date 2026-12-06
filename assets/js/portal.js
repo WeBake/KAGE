@@ -565,8 +565,56 @@
     else if (!on && el) el.remove();
   }
 
+  /* Lengkapkan maklumat peribadi: wajib selepas log masuk pertama, atau bila superadmin buka semula */
+  async function profileStep() {
+    root.innerHTML = spinner(true);
+    var p;
+    try { p = await A.call('MY_PROFILE'); } catch (e) { root.innerHTML = '<div class="wrap"><div class="empty" style="margin-top:30px">' + esc(e.message) + '</div></div>'; return; }
+    var dibuka = ST.d.profil && ST.d.profil.dibuka;
+    var fields = [
+      { k: 'NamaPenuh', l: 'Nama penuh (ikut IC)', req: 1, full: 1 },
+      { k: 'IC', l: 'No. kad pengenalan', req: 1, ph: '100314-10-5521' },
+      { k: 'Tingkatan', l: 'Tingkatan', t: 'select', req: 1, o: [['', '— pilih —'], '1', '2', '3', '4', '5'] },
+      { k: 'Kelas', l: 'Kelas', req: 1, ph: 'cth: 4 Ibnu Sina' },
+      { k: 'TelPelajar', l: 'No. telefon pelajar (pilihan)', ph: '011-1234 5678' },
+      { k: 'TelIbuBapa', l: 'No. telefon ibu bapa / penjaga', req: 1, ph: '012-345 6789' },
+      { k: 'Email', l: 'Emel (pilihan)' },
+      { k: 'GameID', l: 'ID game ' + gameName(p.Divisyen), req: 1, ph: 'cth: 128844551 (2201)' },
+      p.roles && p.roles.length ? { k: 'Role', l: 'Role utama', t: 'select', req: 1, o: [['', '— pilih —']].concat(p.roles) } : { k: 'Role', l: 'Posisi / gaya main (pilihan)' }
+    ];
+    root.innerHTML = '<div class="wrap" style="max-width:760px"><main class="app"><div class="card" style="margin-top:20px"><h2 style="font-size:34px;margin:0 0 6px">' + (dibuka ? 'Kemas kini maklumat peribadi' : 'Lengkapkan maklumat peribadi') + '</h2>' +
+      '<p class="small" style="margin-top:0">' + (dibuka ? 'Guru penasihat telah buka profil anda untuk dikemas kini.' : 'Sebelum mula guna portal, semak dan lengkapkan maklumat anda.') + ' Selepas dihantar, maklumat ini <b>dikunci</b>. IGN dan rank tertinggi masih boleh ditukar sendiri. Untuk ubah yang lain, minta guru penasihat buka semula.</p>' +
+      '<p class="small muted">' + ic('shield') + ' Maklumat peribadi hanya dilihat guru penasihat, untuk pendaftaran pertandingan dan urusan kecemasan. Tidak dipapar kepada ahli lain atau di laman awam. <a href="privasi.html" target="_blank" rel="noopener">Notis privasi</a></p>' +
+      '<div class="note small" style="margin-bottom:12px">' + esc(p.StudentID) + ' · ' + esc(gameName(p.Divisyen)) + ' · IGN <b>' + esc(p.IGN || '-') + '</b></div>' +
+      '<form class="form-grid" novalidate>' + fields.map(function (f) { return fieldHtml(f, p); }).join('') + '</form>' +
+      '<label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" data-sah style="margin-top:3px"> Saya sahkan maklumat di atas betul. Saya faham ia akan dikunci selepas dihantar.</label>' +
+      '<div class="err" data-err></div><div class="row" style="justify-content:space-between;margin-top:10px"><button class="btn dark sm" data-out>' + ic('out') + ' Log keluar</button><button class="btn" data-send>' + ic('check') + ' Hantar &amp; kunci</button></div></div></main></div>';
+    var form = root.querySelector('form'), err = root.querySelector('[data-err]');
+    root.querySelector('[data-out]').onclick = logout;
+    root.querySelector('[data-send]').onclick = async function () {
+      var v = readForm(form, fields);
+      var miss = fields.filter(function (f) { return f.req && !String(v[f.k] || '').trim(); });
+      if (miss.length) { err.textContent = 'Wajib diisi: ' + miss.map(function (f) { return f.l; }).join(', '); return; }
+      if (!root.querySelector('[data-sah]').checked) { err.textContent = 'Tandakan pengesahan dahulu'; return; }
+      err.textContent = '';
+      try { await busy(this, function () { return A.call('SAVE_MY_PROFILE', { data: v }); }); }
+      catch (e) { err.textContent = e.message; return; }
+      toast('Maklumat disimpan dan dikunci');
+      ST.d.profil = { kunci: true }; ST.tab = ST.tab || 'utama'; renderStudent(); loadStudent(true);
+    };
+  }
+
+  function myProfileView() {
+    A.call('MY_PROFILE').then(function (p) {
+      var rows = [['Nama penuh', p.NamaPenuh], ['No. IC', p.IC], ['Tingkatan / kelas', (p.Tingkatan ? 'T' + p.Tingkatan + ' · ' : '') + (p.Kelas || '')], ['Tel pelajar', p.TelPelajar], ['Tel ibu bapa', p.TelIbuBapa], ['Emel', p.Email], ['ID game', p.GameID], ['Role', p.Role]];
+      modal('Maklumat peribadi', '<p class="small muted" style="margin-top:0">' + ic('lock') + ' Dikunci. Untuk pembetulan, minta guru penasihat klik <b>Buka</b> pada profil anda. IGN &amp; rank boleh ditukar sendiri melalui butang Profil.</p>' +
+        '<div class="tbl-wrap"><table class="tbl"><tbody>' + rows.map(function (r) { return '<tr><td class="small muted" style="width:40%">' + esc(r[0]) + '</td><td><b>' + esc(r[1] || '—') + '</b></td></tr>'; }).join('') + '</tbody></table></div>');
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
   function renderStudent() {
     var d = ST.d;
+    if (d.profil && !d.profil.kunci) return profileStep();
     var pendingL = d.latihan.filter(function (l) { return !l.myStatus || l.myStatus === 'Ditolak'; }).filter(function (l) { return !l.lewat; }).length;
     var openT = d.tournaments.filter(function (t) { return t.bolehDaftar && !t.myStatus; }).length;
     var hadirKini = d.kehadiran.sesi.filter(function (x) { return x.terbuka && !x.Status; }).length;
@@ -677,7 +725,7 @@
       '<div class="card player glow">' + gwm(me.Divisyen, 'wm-hero') +
       avatar(me.Divisyen, me.IGN || initials, me.foto, 104) +
       '<div><div class="small muted">Assalamualaikum, ' + esc(firstName.charAt(0) + firstName.slice(1).toLowerCase()) + '</div>' +
-      '<div class="row" style="flex-wrap:nowrap;gap:10px"><div class="ign">' + esc(me.IGN || me.StudentID) + '</div><button class="btn dark xs" data-ign title="Kemas kini IGN & rank" style="--c:rgba(255,255,255,.14)">' + ic('edit') + ' Profil</button></div>' +
+      '<div class="row" style="flex-wrap:nowrap;gap:10px"><div class="ign">' + esc(me.IGN || me.StudentID) + '</div><button class="btn dark xs" data-ign title="Kemas kini IGN & rank" style="--c:rgba(255,255,255,.14)">' + ic('edit') + ' Profil</button><button class="btn dark xs" data-myprof title="Maklumat peribadi (dikunci)" style="--c:rgba(255,255,255,.14)">' + ic('lock') + '</button></div>' +
       '<div class="row" style="margin-top:8px"><span class="chip or">' + esc(gameName(me.Divisyen)) + '</span><span class="chip">' + esc(me.Role || 'Role belum ditetapkan') + '</span><span class="chip gold">' + esc(me.RankTertinggi || '—') + '</span></div>' +
       '<div class="xpbar"><i style="width:' + (pct * 100).toFixed(1) + '%"></i></div>' +
       '<div class="small muted" style="margin-top:6px">' + (lv.next ? '<b style="color:var(--text)">' + (lv.nextMin - s.xp) + ' XP</b> lagi untuk naik ke <b style="color:var(--or)">' + esc(lv.next) + '</b>' : 'Tahap tertinggi dicapai. Anda bayang paling gelap di KAGE.') + '</div></div>' +
@@ -1010,6 +1058,7 @@
       var op = t.closest('[data-open]');
       if (op) { var im = op.querySelector('img'); lightbox(op.dataset.open, im ? im.alt : '', im && im.src.indexOf('data:') === 0 ? im.src : ''); return; }
       if (t.closest('[data-ign]')) return changeIGN();
+      if (t.closest('[data-myprof]')) return myProfileView();
       var ka = t.closest('[data-kadd]');
       if (ka) {
         await busy(ka, function () { return A.call('CAPTAIN_ADD', { studentId: ka.dataset.kadd }); });
@@ -1206,7 +1255,11 @@
           '<td><b>' + esc(s.IGN) + '</b><div class="small muted">' + esc(s.GameID) + '</div></td><td>' + esc(s.Role) + '<div class="small muted">' + esc(s.RankTertinggi) + '</div></td><td>' + (s.Tingkatan ? '<span class="chip' + (s.Tingkatan === '5' ? ' red' : '') + '">T' + esc(s.Tingkatan) + '</span> ' : '') + esc(s.Kelas) + '</td>' +
           '<td><span class="mask" data-ic="' + esc(s.IC) + '">' + esc(maskIC(s.IC)) + '</span><div class="small muted">' + esc(s.Umur) + '</div></td>' +
           '<td>' + esc(s.TelPelajar) + '</td><td>' + esc(s.TelIbuBapa) + '</td><td>' + statusChip(s.ConsentIbuBapa) + '</td><td>' + statusChip(s.Status) + '</td>' +
-          '<td class="act"><button class="btn dark xs" data-edit="' + esc(s.StudentID) + '" title="Edit">' + ic('edit') + '</button> <button class="btn dark xs" data-reset="' + esc(s.StudentID) + '" title="Reset kata laluan">' + ic('key') + '</button> <button class="btn dark xs" data-del="' + esc(s.StudentID) + '" title="Padam">' + ic('trash') + '</button></td></tr>';
+          '<td class="act"><button class="btn dark xs" data-edit="' + esc(s.StudentID) + '" title="Edit">' + ic('edit') + '</button> <button class="btn dark xs" data-reset="' + esc(s.StudentID) + '" title="Reset kata laluan">' + ic('key') + '</button> ' +
+            (s.ProfilKunci === 'Ya' ? '<button class="btn dark xs" data-plock="' + esc(s.StudentID) + '" data-v="1" title="Profil dikunci. Klik untuk benarkan pelajar kemas kini sendiri">' + ic('lock') + ' Buka</button> '
+              : s.ProfilKunci === 'Buka' ? '<button class="btn xs" data-plock="' + esc(s.StudentID) + '" data-v="0" title="Profil sedang dibuka untuk kemas kini. Klik untuk kunci semula">Dibuka · Kunci</button> '
+                : '<span class="chip" title="Pelajar belum isi & sahkan profil" style="font-size:10px">Belum isi</span> ') +
+            '<button class="btn dark xs" data-del="' + esc(s.StudentID) + '" title="Padam">' + ic('trash') + '</button></td></tr>';
       }).join('') : '<tr><td colspan="12"><div class="empty">Tiada ahli</div></td></tr>') + '</tbody></table></div>';
 
     view.querySelector('#pq').oninput = function (e) { ST.pq = e.target.value; clearTimeout(ST._pt); ST._pt = setTimeout(function () { aPelajar(view); view.querySelector('#pq').focus(); var el = view.querySelector('#pq'); el.setSelectionRange(el.value.length, el.value.length); }, 250); };
@@ -1227,6 +1280,13 @@
         toast(pr.naik + ' ahli naik tingkatan, ' + pr.alumni + ' jadi alumni'); ST.full = null; return refresh();
       }
       if (act && act.dataset.act === 'add') return editStudent({ Divisyen: 'MLBB', Status: 'Aktif', ConsentIbuBapa: 'Tidak' }, view);
+      var pl = t.closest('[data-plock]');
+      if (pl) {
+        var buka = pl.dataset.v === '1';
+        if (buka && !(await confirmBox('Buka profil ' + pl.dataset.plock + '? Pelajar akan diminta semak dan kemas kini maklumat peribadi bila log masuk, kemudian dikunci semula automatik.', 'Buka profil'))) return;
+        await busy(pl, function () { return A.call('SET_PROFILE_LOCK', { studentId: pl.dataset.plock, buka: buka }); });
+        toast(buka ? 'Profil dibuka untuk kemas kini' : 'Profil dikunci'); ST.full = null; return aPelajar(view);
+      }
       var ed = t.closest('[data-edit]');
       if (ed) return editStudent(ST.full.filter(function (s) { return s.StudentID === ed.dataset.edit; })[0], view);
       var rs = t.closest('[data-reset]');

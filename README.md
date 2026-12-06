@@ -119,6 +119,14 @@ Tab **Kehadiran** (admin & superadmin): cipta sesi (tarikh, masa, XP) → **Papa
 - **Susunan pasukan latihan**: butang **Pasukan** pada sesi menyusun ahli yang hadir sahaja ikut role (MLBB 5 role, PUBG squad 4 dengan seorang IGL, eFootball pasangan 1v1), diseimbangkan ikut XP. Role yang tiada pemain diisi off-role. Susun semula bila ada yang lewat masuk. Pelajar nampak pasukan mereka dalam tab Latihan.
 - Bila kumpulan tetap sudah dibentuk, susunan ikut kumpulan: ahli yang hadir kekal dalam kumpulan sendiri, kumpulan yang kurang orang dapat pemain **pinjam** ikut role kosong, dan baki jadi KAGE CAMPURAN.
 
+## Maklumat peribadi pelajar (isi sendiri, kemudian dikunci)
+
+- Selepas log masuk pertama dan tukar kata laluan sementara, pelajar terus nampak borang **Lengkapkan maklumat peribadi**: nama penuh, IC, tingkatan, kelas, telefon pelajar, telefon ibu bapa, emel, ID game dan role. Data sedia ada diisi siap, pelajar hanya semak dan betulkan. Portal hanya dibuka selepas borang dihantar.
+- Selepas dihantar, maklumat **dikunci**. Pelajar masih boleh tukar IGN dan rank tertinggi sendiri (butang Profil). Butang mangga di sebelahnya tunjuk maklumat peribadi (bertopeng).
+- Untuk pembetulan: superadmin → tab **Pelajar** → butang **Buka** pada pelajar itu. Bila pelajar log masuk, borang keluar semula; selepas dihantar ia dikunci semula automatik. Butang **Dibuka · Kunci** batalkan.
+- Divisyen, status dan kebenaran ibu bapa tetap diurus superadmin sahaja.
+- Pelajar sedia ada (sebelum fungsi ini) belum ada status kunci, jadi mereka juga akan diminta semak dan sahkan sekali.
+
 ## Kapten pertandingan & lineup
 
 Tab **Pertandingan** → **Peserta**: lajur **Kapten**, pilih seorang bagi setiap pasukan (ikut lajur Pasukan) dan Simpan. Hanya pemain Diluluskan boleh jadi kapten; lantik orang lain dan kapten lama digugurkan automatik.

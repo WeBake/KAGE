@@ -19,7 +19,7 @@ var DIVS_ALL = ['SEMUA', 'MLBB', 'PUBG', 'EFOOTBALL'];
 
 var SHEETS = {
   Pelajar: ['StudentID', 'NamaPenuh', 'Divisyen', 'IGN', 'GameID', 'Role', 'RankTertinggi', 'IC', 'Kelas',
-    'TelPelajar', 'TelIbuBapa', 'Email', 'Status', 'ConsentIbuBapa', 'TarikhConsent', 'TarikhDaftar', 'Catatan', 'Tingkatan', 'TarikhAlumni'],
+    'TelPelajar', 'TelIbuBapa', 'Email', 'Status', 'ConsentIbuBapa', 'TarikhConsent', 'TarikhDaftar', 'Catatan', 'Tingkatan', 'TarikhAlumni', 'ProfilKunci', 'TarikhProfil'],
   Users: ['Username', 'Role', 'StudentID', 'NamaPaparan', 'Salt', 'Hash', 'MustChange', 'Aktif', 'LastLogin', 'Divisyen'],
   Pasukan: ['TeamID', 'Divisyen', 'NamaPasukan', 'Jenis', 'Ahli', 'Catatan', 'Kod', 'Kapten'],
   Pertandingan: ['TournID', 'Nama', 'Divisyen', 'Jenis', 'TarikhMula', 'TarikhTutup', 'Lokasi', 'Yuran', 'Hadiah',
@@ -176,7 +176,11 @@ var ACTIONS = {
   // Kapten pasukan pertandingan: lineup & pertukaran pemain setiap perlawanan
   SAVE_LINEUP: { roles: STU, fn: saveLineup_, write: true },
   DELETE_LINEUP: { roles: STU, fn: deleteLineup_, write: true },
-  LINEUPS: { roles: ADM, fn: listLineups_ }
+  LINEUPS: { roles: ADM, fn: listLineups_ },
+  // Profil peribadi: pelajar isi sendiri sekali, kemudian dikunci; superadmin buka semula
+  MY_PROFILE: { roles: STU, fn: myProfile_ },
+  SAVE_MY_PROFILE: { roles: STU, fn: saveMyProfile_, write: true },
+  SET_PROFILE_LOCK: { roles: SUP, fn: setProfileLock_, write: true }
 };
 
 function apiHandle(body) {
@@ -578,7 +582,7 @@ function changePassword_(b, s) {
   if (np.toUpperCase().indexOf(s.u.toUpperCase()) >= 0) throw new Error('Kata laluan tidak boleh mengandungi ID anda');
   upsert_('Users', { Username: s.u, Salt: salt, Hash: hash_(np, salt), MustChange: 'Tidak' });
   revokeSessions_(s.u, s.token); // log keluar peranti lain
-  var sess = { u: s.u, role: s.role, sid: s.sid, name: s.name, mc: false };
+  var sess = { u: s.u, role: s.role, sid: s.sid, name: s.name, mc: false, div: s.div || '' };
   CacheService.getScriptCache().put('sess_' + s.token, JSON.stringify(sess), SESSION_TTL);
   audit_(s.u, 'CHANGE_PASSWORD', '');
   return { done: true };
@@ -1154,6 +1158,7 @@ function dashboard_(b, s) {
 
   return {
     me: { StudentID: me.StudentID, NamaPenuh: me.NamaPenuh, IGN: me.IGN, GameID: me.GameID, Divisyen: me.Divisyen, Role: me.Role, RankTertinggi: me.RankTertinggi, Kelas: me.Kelas, foto: foto[me.StudentID] || '' },
+    profil: { kunci: me.ProfilKunci === 'Ya', dibuka: me.ProfilKunci === 'Buka', tarikh: me.TarikhProfil || '' },
     galeri: galleryMeta_(media, ctx.pertandingan, false),
     stats: {
       xp: myStat.xp, level: levelOf_(myStat.xp), streak: myStat.streak || 0, badges: myStat.badges || [], penalti: myStat.penalti || [],
@@ -1255,6 +1260,7 @@ function adminData_(b, s) {
       var c = pick_(p, ['StudentID', 'NamaPenuh', 'Divisyen', 'IGN', 'Role', 'RankTertinggi', 'Kelas', 'Status', 'ConsentIbuBapa']);
       c.Tingkatan = tingkatanOf_(p);
       c.GameID = p.GameID;
+      c.ProfilKunci = p.ProfilKunci || '';
       var x = stats[p.StudentID] || { xp: 0, streak: 0 };
       c.xp = x.xp; c.level = levelOf_(x.xp).name; c.streak = x.streak || 0;
       c.eligible = eligibility_(p, ctx.sekatan).eligible;
@@ -3229,4 +3235,58 @@ function listLineups_(b, s) {
   return rows_('Lineup').filter(function (l) { return l.TournID === tour.TournID; })
     .sort(function (a, c) { return (a.Pasukan > c.Pasukan ? 1 : a.Pasukan < c.Pasukan ? -1 : 0) || (a.DikemasKini < c.DikemasKini ? -1 : 1); })
     .map(function (l) { var o = strip_(l); o.Utama = nm(l.Utama); o.Simpanan = nm(l.Simpanan); return o; });
+}
+
+/* ============================== PROFIL PERIBADI (isi sendiri, kemudian dikunci) ==============================
+ * Selepas log masuk pertama (tukar kata laluan sementara), pelajar wajib semak & lengkapkan maklumat
+ * peribadi. Selepas dihantar, profil dikunci (ProfilKunci = Ya). IGN & rank tertinggi masih boleh
+ * ditukar sendiri. Untuk kemas kini lain, superadmin klik "Buka profil" (ProfilKunci = Buka). */
+var PROFIL_MEDAN = ['NamaPenuh', 'IC', 'Tingkatan', 'Kelas', 'TelPelajar', 'TelIbuBapa', 'Email', 'GameID', 'Role'];
+
+function myProfile_(b, s) {
+  var me = rows_('Pelajar').filter(function (p) { return p.StudentID === s.sid; })[0];
+  if (!me) throw new Error('Profil tidak dijumpai');
+  var o = pick_(me, PROFIL_MEDAN.concat(['StudentID', 'Divisyen', 'IGN', 'RankTertinggi']));
+  o.kunci = me.ProfilKunci === 'Ya';
+  if (o.kunci) {
+    // profil dikunci: paparkan bertopeng sahaja (elak data penuh keluar tanpa perlu)
+    o.IC = o.IC ? o.IC.slice(0, 2) + '****-**-' + o.IC.slice(-4) : '';
+    ['TelPelajar', 'TelIbuBapa'].forEach(function (k) { o[k] = o[k] ? o[k].slice(0, 3) + '****' + o[k].slice(-3) : ''; });
+  }
+  o.Tingkatan = String(o.Tingkatan || tingkatanOf_(me) || '');
+  o.roles = (TEAM_CFG[me.Divisyen] || TEAM_CFG.MLBB).roles;
+  return o;
+}
+
+function saveMyProfile_(b, s) {
+  var all = rows_('Pelajar');
+  var me = all.filter(function (p) { return p.StudentID === s.sid; })[0];
+  if (!me) throw new Error('Profil tidak dijumpai');
+  if (me.ProfilKunci === 'Ya') throw new Error('Profil sudah dikunci. Minta guru penasihat buka semula jika perlu kemas kini.');
+  var d = b.data || {}, o = { StudentID: me.StudentID };
+  PROFIL_MEDAN.forEach(function (k) { o[k] = String(d[k] === undefined ? '' : d[k]).trim(); });
+  req_(o.NamaPenuh, 'Nama penuh'); req_(o.IC, 'No. kad pengenalan'); req_(o.Kelas, 'Kelas');
+  req_(o.TelIbuBapa, 'No. telefon ibu bapa / penjaga'); req_(o.GameID, 'ID game');
+  oneOf_(o.Tingkatan, ['1', '2', '3', '4', '5'], 'Tingkatan');
+  o.NamaPenuh = o.NamaPenuh.toUpperCase().slice(0, 120);
+  o.IC = normalizeIC_(o.IC);
+  if (all.some(function (p) { return p.IC === o.IC && p.StudentID !== me.StudentID; })) throw new Error('No. IC sudah didaftarkan oleh ahli lain. Hubungi guru penasihat.');
+  ['TelPelajar', 'TelIbuBapa'].forEach(function (k) { if (o[k] && !/^\+?[0-9][0-9\s-]{8,14}$/.test(o[k])) throw new Error('No. telefon tidak sah: ' + o[k]); });
+  if (o.Email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.Email)) throw new Error('Emel tidak sah');
+  var roles = (TEAM_CFG[me.Divisyen] || TEAM_CFG.MLBB).roles;
+  if (roles.length) oneOf_(o.Role, roles, 'Role'); else o.Role = o.Role.slice(0, 60);
+  ['Kelas', 'GameID', 'Email'].forEach(function (k) { o[k] = o[k].slice(0, 120); });
+  o.ProfilKunci = 'Ya'; o.TarikhProfil = now_();
+  upsert_('Pelajar', o);
+  audit_(s.u, 'SAVE_MY_PROFILE', me.StudentID); // nilai tidak direkod dalam audit (PDPA)
+  return { done: true };
+}
+
+function setProfileLock_(b, s) {
+  var me = rows_('Pelajar').filter(function (p) { return p.StudentID === String(b.studentId || ''); })[0];
+  if (!me) throw new Error('Pelajar tidak dijumpai');
+  var v = b.buka ? 'Buka' : 'Ya';
+  upsert_('Pelajar', { StudentID: me.StudentID, ProfilKunci: v });
+  audit_(s.u, b.buka ? 'UNLOCK_PROFILE' : 'LOCK_PROFILE', me.StudentID);
+  return { ProfilKunci: v };
 }

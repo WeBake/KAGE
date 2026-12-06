@@ -45,7 +45,7 @@
       G.upsert_('Pelajar', {
         StudentID: r[0], NamaPenuh: r[1], Divisyen: r[2], IGN: r[3], GameID: r[4], Role: r[5], RankTertinggi: r[6], IC: r[7], Kelas: r[8],
         TelPelajar: '011-0000 00' + ('0' + i).slice(-2), TelIbuBapa: '012-0000 00' + ('0' + i).slice(-2), Email: r[0].toLowerCase() + '@contoh.edu.my',
-        Status: 'Aktif', ConsentIbuBapa: r[0] === 'KG0008' ? 'Tidak' : 'Ya', TarikhConsent: r[0] === 'KG0008' ? '' : '2026-01-15', TarikhDaftar: '2026-01-10', Catatan: ''
+        Status: 'Aktif', ConsentIbuBapa: r[0] === 'KG0008' ? 'Tidak' : 'Ya', TarikhConsent: r[0] === 'KG0008' ? '' : '2026-01-15', TarikhDaftar: '2026-01-10', Catatan: '', ProfilKunci: r[0] === 'KG0002' ? '' : 'Ya', TarikhProfil: r[0] === 'KG0002' ? '' : '2026-01-11 20:00:00'
       });
       user(r[0], 'pelajar', r[0], r[3]);
     });
