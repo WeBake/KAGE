@@ -565,8 +565,8 @@ table.tbl td.act { white-space: nowrap; text-align: right; }
 /* ---------- Kad pemain (flip) ---------- */
 .pcards { display: flex; flex-wrap: wrap; gap: 14px; }
 .pc { --w: 200px; width: var(--w); height: calc(var(--w) * 1.56); perspective: 1100px; cursor: pointer; font-size: calc(var(--w) * .075); flex: 0 0 auto; position: relative; -webkit-tap-highlight-color: transparent;
-  --shape: polygon(26% 0, 74% 0, 78% 5.5%, 92% 5.5%, 100% 10.5%, 100% 85%, 50% 100%, 0 85%, 0 10.5%, 8% 5.5%, 22% 5.5%);
-  --inner: polygon(27.6% 1.5%, 72.4% 1.5%, 76.9% 7.1%, 91.3% 7.1%, 97.4% 11.4%, 97.4% 83.8%, 50% 97.7%, 2.6% 83.8%, 2.6% 11.4%, 8.7% 7.1%, 23.1% 7.1%); }
+  --shape: polygon(25% 0, 75% 0, 79% 7.5%, 92% 7.5%, 100% 12.5%, 100% 85%, 50% 100%, 0 85%, 0 12.5%, 8% 7.5%, 21% 7.5%);
+  --inner: polygon(26.6% 1.5%, 73.4% 1.5%, 77.9% 9.1%, 91.3% 9.1%, 97.4% 13.4%, 97.4% 83.8%, 50% 97.7%, 2.6% 83.8%, 2.6% 13.4%, 8.7% 9.1%, 22.1% 9.1%); }
 .pc:focus-visible { outline: none; }
 .pc:focus-visible .pc-f { filter: drop-shadow(0 0 0 3px var(--or)) drop-shadow(0 0 6px var(--or)); }
 .pc-in { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .65s cubic-bezier(.2, .8, .2, 1); }
@@ -603,19 +603,19 @@ table.tbl td.act { white-space: nowrap; text-align: right; }
   linear-gradient(115deg, transparent 0 22%, rgba(255,255,255,.14) 22% 30%, transparent 30% 56%, rgba(255,255,255,.08) 56% 60%, transparent 60%);
   background-size: 37px 41px, 53px 47px, 100% 100%; }
 /* depan */
-.pc .tab { position: absolute; inset: 0; clip-path: polygon(27.6% 1.5%, 72.4% 1.5%, 75.6% 6%, 24.4% 6%); background: var(--pc-tab); z-index: 2; }
+.pc .tab { position: absolute; inset: 0; clip-path: polygon(26.6% 1.5%, 73.4% 1.5%, 76.8% 8.2%, 23.2% 8.2%); background: var(--pc-tab); z-index: 2; }
 .pc .tab::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.18), transparent 60%); }
-.pc .tab svg, .pc .tab span { position: absolute; top: 1.9%; z-index: 1; color: #fff; }
-.pc .tab svg { width: 1.05em; height: 1.05em; left: calc(50% - 2.35em); top: 2.1%; opacity: .95; }
-.pc .tab span { left: calc(50% - 1.05em); font-family: var(--font-d); font-style: italic; font-size: 1.02em; letter-spacing: .06em; line-height: 1.2; }
-.pc .top { position: absolute; left: 9%; right: 9%; top: 11.5%; display: flex; align-items: center; justify-content: space-between; z-index: 3; }
+.pc .tab svg, .pc .tab span { position: absolute; top: 3%; z-index: 1; color: #fff; }
+.pc .tab svg { width: 1.05em; height: 1.05em; left: calc(50% - 2.35em); top: 3.1%; opacity: .95; }
+.pc .tab span { left: calc(50% - 1.05em); top: 3.1%; font-family: var(--font-d); font-style: italic; font-size: 1.02em; letter-spacing: .06em; line-height: 1.2; }
+.pc .top { position: absolute; left: 9%; right: 9%; top: 13%; display: flex; align-items: center; justify-content: space-between; z-index: 3; }
 .pc .top .glg { width: 2.7em; height: 1.35em; color: var(--pc-t); }
 .pc .top .kod { font-size: .62em; font-weight: 800; letter-spacing: .1em; border: 1.5px solid currentColor; border-radius: 99px; padding: .12em .65em; background: rgba(0,0,0,.12); }
-.pc .art { position: absolute; left: 10%; right: 10%; top: 19%; height: 37%; display: flex; align-items: center; justify-content: center; z-index: 2; }
+.pc .art { position: absolute; left: 10%; right: 10%; top: 20.5%; height: 36%; display: flex; align-items: center; justify-content: center; z-index: 2; }
 .pc .art .halo { position: absolute; inset: 8% 14%; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.45), transparent 68%); }
 .pc .art .gwm { position: absolute; inset: 4%; opacity: .12; color: var(--pc-t); z-index: 0; }
 .pc .art .av { position: relative; z-index: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
-.pc .cap { position: absolute; right: 9%; top: 19.5%; z-index: 4; font-family: var(--font-d); font-size: 1em; background: var(--pc-a); color: #17162b; border-radius: 50%; width: 1.6em; height: 1.6em; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.pc .cap { position: absolute; right: 9%; top: 20.5%; z-index: 4; font-family: var(--font-d); font-size: 1em; background: var(--pc-a); color: #17162b; border-radius: 50%; width: 1.6em; height: 1.6em; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
 .pc.t-prime .cap, .pc.t-plat .cap { color: #17162b; }
 .pc.t-emas .cap, .pc.t-perak .cap, .pc.t-gangsa .cap { color: #fff; }
 .pc .nm { position: absolute; left: 7%; right: 7%; top: 57.5%; text-align: center; z-index: 3; }
@@ -678,3 +678,10 @@ table.tbl td.act { white-space: nowrap; text-align: right; }
 .nav .brand .b-full { display: block; font-size: 17px; line-height: 1.02; white-space: normal; max-width: 130px; }
 @media (max-width: 1100px) { .nav .brand .b-full { display: none; } .nav .brand .b-short { display: inline; } }
 @media (max-width: 860px) { .app-top .brand .b-full { display: none; } .app-top .brand .b-short { display: inline; } }
+
+/* Ikon lane MLBB */
+svg.lane { width: 1.35em; height: 1.35em; vertical-align: -.32em; margin-right: .35em; filter: drop-shadow(0 0 2px rgba(92, 196, 255, .55)); flex: 0 0 auto; }
+.chip svg.lane { width: 1.5em; height: 1.5em; margin: -.2em .35em -.2em -.25em; }
+.pc .tab svg.lane { width: 1.3em; height: 1.3em; left: calc(50% - 2.65em); top: 2.4%; opacity: 1; margin: 0; }
+.pc .dl .rl { display: inline-flex; align-items: center; }
+.pc .dl svg.lane { width: 1.45em; height: 1.45em; margin-right: .3em; vertical-align: middle; }
