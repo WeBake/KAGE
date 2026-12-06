@@ -8,6 +8,10 @@
 window.KAGE_CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbwga3w8W-oviqFxwKSB9LjR_vsGMESZjxJ8oPGk9FVrJpDlBJ-wBwqA24qDIkHSp-nnvQ/exec',
 
+  // Ikon lane MLBB pada tab kad pemain (pilihan). Kosong = ikon garis biasa.
+  // Hanya guna fail yang kelab ada kebenaran untuk guna, cth: { EXP: 'assets/img/lane/exp.png', JGL: ..., MID: ..., ROAM: ..., GOLD: ... }
+  LANE_ICON: {},
+
   GAMES: {
     MLBB: {
       nama: 'Mobile Legends: Bang Bang', short: 'MLBB', sejak: 2024,

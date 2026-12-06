@@ -679,9 +679,6 @@ table.tbl td.act { white-space: nowrap; text-align: right; }
 @media (max-width: 1100px) { .nav .brand .b-full { display: none; } .nav .brand .b-short { display: inline; } }
 @media (max-width: 860px) { .app-top .brand .b-full { display: none; } .app-top .brand .b-short { display: inline; } }
 
-/* Ikon lane MLBB */
-svg.lane { width: 1.35em; height: 1.35em; vertical-align: -.32em; margin-right: .35em; filter: drop-shadow(0 0 2px rgba(92, 196, 255, .55)); flex: 0 0 auto; }
-.chip svg.lane { width: 1.5em; height: 1.5em; margin: -.2em .35em -.2em -.25em; }
-.pc .tab svg.lane { width: 1.3em; height: 1.3em; left: calc(50% - 2.65em); top: 2.4%; opacity: 1; margin: 0; }
-.pc .dl .rl { display: inline-flex; align-items: center; }
-.pc .dl svg.lane { width: 1.45em; height: 1.45em; margin-right: .3em; vertical-align: middle; }
+.pc .tab img.lane { position: absolute; width: 1.3em; height: 1.3em; left: calc(50% - 2.65em); top: 2.4%; object-fit: contain; z-index: 1; }
+/* belakang kad: nama penuh satu baris supaya statistik tak tertolak ke bucu bawah */
+.pc .bk .fn { white-space: nowrap; text-overflow: ellipsis; max-height: none; }
