@@ -210,6 +210,10 @@
     if (uMl && !uMl.Ahli) G.upsert_('Pasukan', { TeamID: uMl.TeamID, Ahli: 'KG0001,KG0002,KG0003,KG0004,KG0010' });
     G.proposeSquad_({ studentId: 'KG0005', tindakan: 'Masuk', justifikasi: 'Kehadiran penuh 3 minggu, KDA scrim naik dan boleh main EXP dan Jungler. Sesuai jadi simpanan.' }, pg);
     G.proposeSquad_({ studentId: 'KG0003', tindakan: 'Keluar', justifikasi: 'Rekod disiplin mencarut minggu ini dan kehadiran latihan menurun. Rehat dahulu dari Skuad Utama.' }, pg);
+    // Kapten pertandingan & lineup (rekaan)
+    ['KG0001', 'KG0010', 'KG0005', 'KG0009'].forEach(function (sid) { pen('T-MSSD', sid, 'Diluluskan'); });
+    G.rows_('Penyertaan').forEach(function (r) { if (r.TournID === 'T-MSSD' && r.StudentID === 'KG0001') G.upsert_('Penyertaan', { PID: r.PID, Kapten: 'Ya' }); });
+    G.saveLineup_({ data: { TournID: 'T-MSSD', Pasukan: 'KAGE A', Perlawanan: 'Kumpulan B game 1', Lawan: 'SMK Seri Bayu', Utama: 'KG0001,KG0004,KG0010,KG0005,KG0009', Keputusan: 'Menang', Tukar: '' } }, { u: 'KG0001', sid: 'KG0001', role: 'pelajar' });
 
     // Alumni lama untuk demo pembersihan PDPA
     G.upsert_('Pelajar', { StudentID: 'KG0099', NamaPenuh: 'ALUMNI CONTOH BIN LAMA', Divisyen: 'MLBB', IGN: 'OldBoy', Status: 'Alumni', TarikhAlumni: d(-420), Tingkatan: '5', ConsentIbuBapa: 'Ya' });

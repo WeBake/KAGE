@@ -24,7 +24,8 @@ var SHEETS = {
   Pasukan: ['TeamID', 'Divisyen', 'NamaPasukan', 'Jenis', 'Ahli', 'Catatan', 'Kod', 'Kapten'],
   Pertandingan: ['TournID', 'Nama', 'Divisyen', 'Jenis', 'TarikhMula', 'TarikhTutup', 'Lokasi', 'Yuran', 'Hadiah',
     'Pautan', 'Status', 'Keterangan', 'Awam', 'SlotMaks', 'Keputusan', 'Pencapaian', 'MinXP', 'PaparPemain'],
-  Penyertaan: ['PID', 'TournID', 'StudentID', 'Pasukan', 'Status', 'Kedudukan', 'Skor', 'Catatan', 'TarikhMohon', 'Kebenaran', 'TarikhKebenaran'],
+  Penyertaan: ['PID', 'TournID', 'StudentID', 'Pasukan', 'Status', 'Kedudukan', 'Skor', 'Catatan', 'TarikhMohon', 'Kebenaran', 'TarikhKebenaran', 'Kapten'],
+  Lineup: ['LUID', 'TournID', 'Pasukan', 'Perlawanan', 'Lawan', 'Utama', 'Simpanan', 'Tukar', 'Keputusan', 'Catatan', 'Oleh', 'DikemasKini'],
   Latihan: ['LatihanID', 'Divisyen', 'Minggu', 'Tajuk', 'Arahan', 'TarikhAkhir', 'XP'],
   Hantaran: ['HID', 'LatihanID', 'StudentID', 'FileID', 'Catatan', 'Status', 'TarikhHantar', 'DisemakOleh', 'KomenJurulatih'],
   Sekatan: ['SID', 'StudentID', 'Kategori', 'Sebab', 'TarikhMula', 'TarikhTamat', 'Aktif', 'DitetapkanOleh'],
@@ -171,7 +172,11 @@ var ACTIONS = {
   DECIDE_SQUAD: { roles: SUP, fn: decideSquad_, write: true },
   SCHEDULE: { roles: ADM, fn: listSchedule_ },
   SAVE_SCHEDULE: { roles: ADM, fn: saveSchedule_, write: true },
-  DELETE_SCHEDULE: { roles: ADM, fn: deleteSchedule_, write: true }
+  DELETE_SCHEDULE: { roles: ADM, fn: deleteSchedule_, write: true },
+  // Kapten pasukan pertandingan: lineup & pertukaran pemain setiap perlawanan
+  SAVE_LINEUP: { roles: STU, fn: saveLineup_, write: true },
+  DELETE_LINEUP: { roles: STU, fn: deleteLineup_, write: true },
+  LINEUPS: { roles: ADM, fn: listLineups_ }
 };
 
 function apiHandle(body) {
@@ -1165,7 +1170,7 @@ function dashboard_(b, s) {
     perlumbaan: perlumbaan, liga: liga, pemainBebas: bebas, amKapten: amKapten, kad: kad, kadSaya: kIdx[me.StudentID],
     sijil: { penandatangan: settings_().SIJIL_PENANDATANGAN, jawatan: settings_().SIJIL_JAWATAN },
     eligibility: elig, tournaments: open, history: history, teams: teams, latihan: latihan,
-    leaderboard: lb, organisasi: org, levels: LEVELS, jadual: myScheduleList_(me)
+    leaderboard: lb, organisasi: org, levels: LEVELS, jadual: myScheduleList_(me), lineup: myLineups_(ctx, me, byId)
   };
 }
 
@@ -1379,7 +1384,7 @@ function deleteEntity_(b, s) {
   var key = SHEETS[ent][0];
   entityScope_(ent, rows_(ent).filter(function (r) { return r[key] === String(b.id); })[0], s);
   var n = deleteWhere_(ent, function (r) { return r[key] === String(b.id); });
-  if (ent === 'Pertandingan') deleteWhere_('Penyertaan', function (r) { return r.TournID === String(b.id); });
+  if (ent === 'Pertandingan') { deleteWhere_('Penyertaan', function (r) { return r.TournID === String(b.id); }); deleteWhere_('Lineup', function (r) { return r.TournID === String(b.id); }); }
   if (ent === 'Latihan') deleteWhere_('Hantaran', function (r) { return r.LatihanID === String(b.id); });
   audit_(s.u, 'DELETE_' + ent.toUpperCase(), b.id);
   return { deleted: n };
@@ -1395,6 +1400,7 @@ function setPenyertaan_(b, s) {
   if (b.Status !== undefined) o.Status = oneOf_(b.Status, ['Minat', 'Diluluskan', 'Ditolak', 'Selesai'], 'Status');
   if (b.Kedudukan !== undefined) o.Kedudukan = oneOf_(b.Kedudukan, KEDUDUKAN, 'Kedudukan');
   ['Skor', 'Pasukan', 'Catatan'].forEach(function (k) { if (b[k] !== undefined) o[k] = String(b[k]).slice(0, 200); });
+  if (b.Kapten !== undefined) o.Kapten = b.Kapten === 'Ya' ? 'Ya' : '';
   if (b.Kebenaran !== undefined) {
     o.Kebenaran = b.Kebenaran === 'Ya' ? 'Ya' : '';
     o.TarikhKebenaran = o.Kebenaran === 'Ya' ? (p.Kebenaran === 'Ya' && p.TarikhKebenaran ? p.TarikhKebenaran : today_()) : '';
@@ -1402,7 +1408,17 @@ function setPenyertaan_(b, s) {
   // Kebenaran ibu bapa disahkan untuk setiap pertandingan, sebelum pemain diluluskan
   var keb = o.Kebenaran !== undefined ? o.Kebenaran : p.Kebenaran;
   if (o.Status === 'Diluluskan' && keb !== 'Ya') throw new Error('Rekod borang kebenaran ibu bapa untuk pertandingan ini dahulu sebelum meluluskan pemain');
+  var st = o.Status || p.Status;
+  if (o.Kapten === 'Ya' && st !== 'Diluluskan' && st !== 'Selesai') throw new Error('Kapten pertandingan mesti pemain yang sudah diluluskan');
+  if (o.Kapten === undefined && st !== 'Diluluskan' && st !== 'Selesai' && p.Kapten === 'Ya') o.Kapten = '';
   upsert_('Penyertaan', o);
+  if (o.Kapten === 'Ya') {
+    // seorang kapten sahaja bagi setiap pasukan dalam pertandingan yang sama
+    var pas = o.Pasukan !== undefined ? o.Pasukan : p.Pasukan;
+    rows_('Penyertaan').forEach(function (r) {
+      if (r.TournID === p.TournID && r.PID !== p.PID && r.Kapten === 'Ya' && String(r.Pasukan || '') === String(pas || '')) upsert_('Penyertaan', { PID: r.PID, Kapten: '' });
+    });
+  }
   audit_(s.u, 'SET_PENYERTAAN', p.PID + ' ' + (o.Status || '') + ' ' + (o.Kedudukan || '') + (o.Kebenaran !== undefined ? ' kebenaran=' + (o.Kebenaran || 'Belum') : ''));
   return { done: true };
 }
@@ -3114,4 +3130,103 @@ function myScheduleList_(me) {
   return rows_('Jadual').filter(function (j) { return j.Aktif === 'Ya' && (j.Divisyen === 'SEMUA' || j.Divisyen === me.Divisyen); })
     .sort(function (a, c) { return Number(a.Hari) - Number(c.Hari) || (a.Mula > c.Mula ? 1 : -1); })
     .map(function (j) { return { Hari: HARI[Number(j.Hari)] || '', Tajuk: j.Tajuk, Jenis: j.Jenis, Mula: j.Mula, Tamat: j.Tamat, XP: j.XP }; });
+}
+
+/* ============================== KAPTEN PERTANDINGAN & LINEUP ==============================
+ * Guru/pengurus lantik seorang kapten bagi setiap pasukan dalam pertandingan (Penyertaan.Kapten).
+ * Kapten susun lineup setiap perlawanan: pemain utama, simpanan dan pertukaran.
+ * Pasukan = medan Pasukan dalam Penyertaan (kosong = satu pasukan sahaja). */
+var LINEUP_KEPUTUSAN = ['', 'Menang', 'Kalah', 'Seri'];
+
+function tourTeam_(tid, pasukan, pen) {
+  return (pen || rows_('Penyertaan')).filter(function (p) {
+    return p.TournID === tid && String(p.Pasukan || '') === String(pasukan || '') && (p.Status === 'Diluluskan' || p.Status === 'Selesai');
+  });
+}
+
+function lineupSize_(tour, capDiv) {
+  var dv = tour.Divisyen === 'SEMUA' ? capDiv : tour.Divisyen;
+  return (TEAM_CFG[dv] || TEAM_CFG.MLBB).size;
+}
+
+/** Data lineup untuk dashboard pelajar: pasukan pertandingan saya (kapten boleh edit) */
+function myLineups_(ctx, me, byId) {
+  var t = today_(), tours = {}, lus = rows_('Lineup');
+  ctx.pertandingan.forEach(function (x) { tours[x.TournID] = x; });
+  return ctx.penyertaan.filter(function (p) {
+    var x = tours[p.TournID];
+    return p.StudentID === me.StudentID && (p.Status === 'Diluluskan' || p.Status === 'Selesai') && x &&
+      (x.Status !== 'Selesai' || lus.some(function (l) { return l.TournID === x.TournID; })) && (!x.TarikhMula || x.TarikhMula >= monthsAgo_(2));
+  }).map(function (p) {
+    var x = tours[p.TournID], team = tourTeam_(p.TournID, p.Pasukan, ctx.penyertaan), kap = team.filter(function (r) { return r.Kapten === 'Ya'; })[0];
+    var amKap = p.Kapten === 'Ya';
+    function nm(id) { return byId[id] ? byId[id].IGN : '(dipadam)'; }
+    function list(csv) { return String(csv || '').split(',').filter(String).map(function (id) { return { k: amKap ? id : undefined, IGN: nm(id), saya: id === me.StudentID }; }); }
+    return {
+      TournID: x.TournID, Nama: x.Nama, TarikhMula: x.TarikhMula, Divisyen: x.Divisyen, Status: x.Status, Pasukan: p.Pasukan || '',
+      kapten: kap ? nm(kap.StudentID) : '', amKapten: amKap, saiz: lineupSize_(x, me.Divisyen), bolehUbah: amKap && x.Status !== 'Selesai',
+      ahli: team.map(function (r) { var q = byId[r.StudentID] || {}; return { k: amKap ? r.StudentID : undefined, IGN: q.IGN || '(dipadam)', Role: q.Role || '', saya: r.StudentID === me.StudentID, kapten: r.Kapten === 'Ya' }; }),
+      perlawanan: lus.filter(function (l) { return l.TournID === x.TournID && String(l.Pasukan || '') === String(p.Pasukan || ''); })
+        .sort(function (a, c) { return a.DikemasKini < c.DikemasKini ? -1 : 1; })
+        .map(function (l) { return { LUID: l.LUID, Perlawanan: l.Perlawanan, Lawan: l.Lawan, Utama: list(l.Utama), Simpanan: list(l.Simpanan), Tukar: l.Tukar, Keputusan: l.Keputusan, Catatan: l.Catatan }; })
+    };
+  }).sort(function (a, c) { return a.TarikhMula < c.TarikhMula ? 1 : -1; });
+}
+
+function captainOf_(s, tid, pasukan) {
+  var tour = rows_('Pertandingan').filter(function (x) { return x.TournID === String(tid || ''); })[0];
+  if (!tour) throw new Error('Pertandingan tidak dijumpai');
+  var mine = rows_('Penyertaan').filter(function (p) { return p.TournID === tour.TournID && p.StudentID === s.sid && p.Kapten === 'Ya' && String(p.Pasukan || '') === String(pasukan || ''); })[0];
+  if (!mine) throw new Error('Anda bukan kapten pasukan ini untuk pertandingan ini');
+  if (mine.Status !== 'Diluluskan' && mine.Status !== 'Selesai') throw new Error('Penyertaan anda belum diluluskan');
+  if (tour.Status === 'Selesai') throw new Error('Pertandingan sudah selesai. Lineup tidak boleh diubah lagi.');
+  return { tour: tour, me: mine };
+}
+
+function saveLineup_(b, s) {
+  var d = b.data || {};
+  var c = captainOf_(s, d.TournID, d.Pasukan);
+  var team = {};
+  tourTeam_(c.tour.TournID, c.me.Pasukan).forEach(function (r) { team[r.StudentID] = 1; });
+  function ids(v) { return [].concat(v || []).join(',').split(',').map(function (x) { return x.trim(); }).filter(String); }
+  var utama = ids(d.Utama), simp = ids(d.Simpanan);
+  utama.concat(simp).forEach(function (id) { if (!team[id]) throw new Error('Pemain mesti ahli pasukan yang diluluskan untuk pertandingan ini'); });
+  if (!utama.length) throw new Error('Pilih pemain utama');
+  var size = lineupSize_(c.tour, pelDiv_(s.sid));
+  if (utama.length > size) throw new Error('Maksimum ' + size + ' pemain utama');
+  if (simp.some(function (id) { return utama.indexOf(id) >= 0; })) throw new Error('Pemain yang sama tidak boleh jadi utama dan simpanan');
+  var old = d.LUID ? rows_('Lineup').filter(function (l) { return l.LUID === String(d.LUID); })[0] : null;
+  if (d.LUID && (!old || old.TournID !== c.tour.TournID || String(old.Pasukan || '') !== String(c.me.Pasukan || ''))) throw new Error('Lineup tidak dijumpai');
+  var o = {
+    LUID: old ? old.LUID : newId_('LU'), TournID: c.tour.TournID, Pasukan: c.me.Pasukan || '',
+    Perlawanan: req_(d.Perlawanan, 'Perlawanan').slice(0, 60), Lawan: String(d.Lawan || '').slice(0, 80),
+    Utama: utama.join(','), Simpanan: simp.join(','), Tukar: String(d.Tukar || '').slice(0, 400),
+    Keputusan: oneOf_(String(d.Keputusan || ''), LINEUP_KEPUTUSAN, 'Keputusan'), Catatan: String(d.Catatan || '').slice(0, 300),
+    Oleh: s.u, DikemasKini: old ? old.DikemasKini : now_()
+  };
+  upsert_('Lineup', o);
+  audit_(s.u, 'SAVE_LINEUP', c.tour.TournID + ' ' + o.Perlawanan);
+  return { LUID: o.LUID };
+}
+
+function deleteLineup_(b, s) {
+  var l = rows_('Lineup').filter(function (x) { return x.LUID === String(b.id || ''); })[0];
+  if (!l) throw new Error('Lineup tidak dijumpai');
+  captainOf_(s, l.TournID, l.Pasukan);
+  deleteWhere_('Lineup', function (x) { return x.LUID === l.LUID; });
+  audit_(s.u, 'DELETE_LINEUP', l.LUID);
+  return { done: true };
+}
+
+/** Paparan guru/pengurus dalam Peserta */
+function listLineups_(b, s) {
+  var tour = rows_('Pertandingan').filter(function (x) { return x.TournID === String(b.tournId || ''); })[0];
+  if (!tour) throw new Error('Pertandingan tidak dijumpai');
+  if (!inDiv_(s, tour.Divisyen)) throw new Error('Forbidden: pertandingan divisyen lain');
+  var byId = {};
+  rows_('Pelajar').forEach(function (p) { byId[p.StudentID] = p; });
+  function nm(csv) { return String(csv || '').split(',').filter(String).map(function (id) { return byId[id] ? byId[id].IGN : '(dipadam)'; }); }
+  return rows_('Lineup').filter(function (l) { return l.TournID === tour.TournID; })
+    .sort(function (a, c) { return (a.Pasukan > c.Pasukan ? 1 : a.Pasukan < c.Pasukan ? -1 : 0) || (a.DikemasKini < c.DikemasKini ? -1 : 1); })
+    .map(function (l) { var o = strip_(l); o.Utama = nm(l.Utama); o.Simpanan = nm(l.Simpanan); return o; });
 }

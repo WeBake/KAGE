@@ -119,6 +119,13 @@ Tab **Kehadiran** (admin & superadmin): cipta sesi (tarikh, masa, XP) → **Papa
 - **Susunan pasukan latihan**: butang **Pasukan** pada sesi menyusun ahli yang hadir sahaja ikut role (MLBB 5 role, PUBG squad 4 dengan seorang IGL, eFootball pasangan 1v1), diseimbangkan ikut XP. Role yang tiada pemain diisi off-role. Susun semula bila ada yang lewat masuk. Pelajar nampak pasukan mereka dalam tab Latihan.
 - Bila kumpulan tetap sudah dibentuk, susunan ikut kumpulan: ahli yang hadir kekal dalam kumpulan sendiri, kumpulan yang kurang orang dapat pemain **pinjam** ikut role kosong, dan baki jadi KAGE CAMPURAN.
 
+## Kapten pertandingan & lineup
+
+Tab **Pertandingan** → **Peserta**: lajur **Kapten**, pilih seorang bagi setiap pasukan (ikut lajur Pasukan) dan Simpan. Hanya pemain Diluluskan boleh jadi kapten; lantik orang lain dan kapten lama digugurkan automatik.
+- Kapten nampak kad **Lineup pasukan** dalam tab Pertandingan di portal pelajar. Untuk setiap perlawanan: nama pusingan, lawan, pemain utama (maksimum saiz pasukan game), simpanan, pertukaran pemain dan keputusan.
+- Ahli pasukan lain nampak lineup (tak boleh ubah). Guru/pengurus nampak semua lineup di bawah senarai Peserta.
+- Bila pertandingan ditanda Selesai, lineup dikunci.
+
 ## Jadual mingguan & laporan latihan
 
 - **Jadual mingguan** (tab Kehadiran → Jadual mingguan): set latihan tetap, contohnya setiap Sabtu 08:00–10:00 untuk MLBB. Sistem cipta sesi untuk 7 hari akan datang secara automatik (bila tab Kehadiran atau dashboard pelajar dibuka, sekali sehari, dan terus bila jadual disimpan). Sesi auto ditanda "auto".

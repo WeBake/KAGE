@@ -795,7 +795,7 @@
   var MEDAL = { 'Juara': ['', '1'], 'Naib Johan': ['silver', '2'], 'Tempat Ketiga': ['bronze', '3'], 'Tempat Keempat': ['plain', '4'], 'Top 8': ['plain', '8'] };
   function sPertandingan() {
     var d = ST.d;
-    return eligibilityBanner(d.eligibility) +
+    return eligibilityBanner(d.eligibility) + sLineup() +
       '<div class="sec-title"><h2>Hebahan pertandingan</h2></div>' +
       (d.tournaments.length ? '<div class="grid g2">' + d.tournaments.map(tourCard).join('') + '</div>' : '<div class="empty">Tiada pertandingan dibuka buat masa ini.</div>') +
       '<div class="sec-title"><h2>Rekod saya <small>' + d.history.length + ' penyertaan</small></h2></div>' +
@@ -809,6 +809,43 @@
   }
 
   var KAP = '<span class="chip gold" title="Kapten" style="padding:1px 7px;font-size:11px">KAPTEN</span>';
+
+  /* Lineup pasukan pertandingan: kapten susun, ahli pasukan nampak */
+  function sLineup() {
+    var L = ST.d.lineup || [];
+    if (!L.length) return '';
+    var KEP = { Menang: 'green', Kalah: 'red', Seri: 'cyan' };
+    function names(arr) { return arr.length ? arr.map(function (a) { return '<span class="chip' + (a.saya ? ' or' : '') + '" style="margin:2px 4px 0 0">' + esc(a.IGN) + '</span>'; }).join('') : '<span class="small muted">—</span>'; }
+    return '<div class="sec-title"><h2>Lineup pasukan <small>Kapten susun pemain utama &amp; simpanan setiap perlawanan</small></h2></div>' + L.map(function (x, i) {
+      return '<div class="card' + (x.amKapten ? ' glow' : '') + '" style="margin-bottom:14px"><div class="row between"><div><h3 style="margin:0">' + esc(x.Nama) + (x.Pasukan ? ' <small class="muted">' + esc(x.Pasukan) + '</small>' : '') + '</h3>' +
+        '<div class="small muted">' + esc(fmtD(x.TarikhMula)) + ' · Kapten: ' + (x.kapten ? '<b>' + esc(x.kapten) + '</b>' : 'belum dilantik') + ' · ' + x.ahli.length + ' pemain · ' + x.saiz + ' utama</div></div>' +
+        (x.bolehUbah ? '<button class="btn sm" data-lu-add="' + i + '">' + ic('plus') + ' Perlawanan</button>' : '') + '</div>' +
+        (x.amKapten && x.Status !== 'Selesai' ? '<p class="small" style="margin:8px 0 0">Anda kapten pasukan ini. Tambah satu rekod untuk setiap perlawanan: siapa main, siapa simpanan, dan pertukaran yang dibuat.</p>' : '') +
+        (x.perlawanan.length ? x.perlawanan.map(function (m, j) {
+          return '<div class="member" style="align-items:flex-start;margin-top:8px"><div style="flex:1"><b>' + esc(m.Perlawanan) + '</b>' + (m.Lawan ? ' <span class="muted">vs ' + esc(m.Lawan) + '</span>' : '') + (m.Keputusan ? ' <span class="chip ' + KEP[m.Keputusan] + '" style="font-size:10px;padding:1px 7px">' + esc(m.Keputusan) + '</span>' : '') +
+            '<div class="small muted" style="margin-top:4px">Utama</div>' + names(m.Utama) + (m.Simpanan.length ? '<div class="small muted" style="margin-top:4px">Simpanan</div>' + names(m.Simpanan) : '') +
+            (m.Tukar ? '<div class="small" style="margin-top:4px"><b>Pertukaran:</b> ' + esc(m.Tukar) + '</div>' : '') + (m.Catatan ? '<div class="small muted" style="margin-top:2px">' + esc(m.Catatan) + '</div>' : '') + '</div>' +
+            (x.bolehUbah ? '<span class="row" style="gap:6px;flex-shrink:0"><button class="btn dark xs" data-lu-ed="' + i + '.' + j + '">' + ic('edit') + '</button><button class="btn dark xs" data-lu-del="' + esc(m.LUID) + '">' + ic('trash') + '</button></span>' : '') + '</div>';
+        }).join('') : '<div class="small muted" style="margin-top:8px">' + (x.amKapten ? 'Belum ada lineup. Klik <b>Perlawanan</b> untuk susun.' : 'Kapten belum susun lineup.') + '</div>') + '</div>';
+    }).join('');
+  }
+
+  function lineupForm(x, m) {
+    var opts = x.ahli.map(function (a) { return [a.k, a.IGN + (a.Role ? ' · ' + a.Role : '') + (a.kapten ? ' · kapten' : '')]; });
+    function keys(arr) { var mp = {}; x.ahli.forEach(function (a) { mp[a.IGN] = a.k; }); return arr.map(function (a) { return a.k || mp[a.IGN]; }).join(','); }
+    openForm({
+      title: (m ? 'Edit lineup · ' : 'Lineup baharu · ') + x.Nama, wide: true,
+      data: m ? { Perlawanan: m.Perlawanan, Lawan: m.Lawan, Utama: keys(m.Utama), Simpanan: keys(m.Simpanan), Tukar: m.Tukar, Keputusan: m.Keputusan, Catatan: m.Catatan } : { Perlawanan: 'Perlawanan ' + (x.perlawanan.length + 1) },
+      fields: [
+        { k: 'Perlawanan', l: 'Perlawanan / pusingan', req: 1, ph: 'cth: Kumpulan B game 1, Suku akhir' }, { k: 'Lawan', l: 'Lawan', ph: 'cth: SMK Taman Melati' },
+        { k: 'Utama', l: 'Pemain utama (maksimum ' + x.saiz + ')', t: 'checks', full: 1, o: opts },
+        { k: 'Simpanan', l: 'Simpanan', t: 'checks', full: 1, o: opts },
+        { k: 'Tukar', l: 'Pertukaran pemain (pilihan)', t: 'textarea', full: 1, ph: 'cth: Game 2: ZhrXP masuk ganti Dnsh' },
+        { k: 'Keputusan', l: 'Keputusan', t: 'select', o: [['', '— belum —'], 'Menang', 'Kalah', 'Seri'] }, { k: 'Catatan', l: 'Catatan (pilihan)' }
+      ],
+      onSave: async function (v) { await A.call('SAVE_LINEUP', { data: Object.assign({ TournID: x.TournID, Pasukan: x.Pasukan, LUID: m ? m.LUID : '' }, v) }); toast('Lineup disimpan'); loadStudent(true); }
+    });
+  }
   function ligaTable(liga, div, myTeam) {
     if (!liga || !liga.length) return '<div class="empty">Kumpulan untuk divisyen ini belum disediakan.</div>';
     var pubg = div === 'PUBG';
@@ -984,6 +1021,10 @@
         await busy(kr, function () { return A.call('CAPTAIN_REMOVE', { studentId: kr.dataset.kremove }); });
         toast('Pemain dikeluarkan'); loadStudent(true); return;
       }
+      var la = t.closest('[data-lu-add]'); if (la) return lineupForm(ST.d.lineup[+la.dataset.luAdd]);
+      var le = t.closest('[data-lu-ed]'); if (le) { var ij = le.dataset.luEd.split('.'); var lx = ST.d.lineup[+ij[0]]; return lineupForm(lx, lx.perlawanan[+ij[1]]); }
+      var ld = t.closest('[data-lu-del]');
+      if (ld) { if (!(await confirmBox('Padam lineup perlawanan ini?', 'Padam'))) return; await busy(ld, function () { return A.call('DELETE_LINEUP', { id: ld.dataset.luDel }); }); toast('Dipadam'); loadStudent(true); return; }
       var sj = t.closest('[data-sijil]');
       if (sj) {
         var h = ST.d.history.filter(function (x) { return x.kodSijil === sj.dataset.sijil; })[0];
@@ -1413,7 +1454,7 @@
       '<div class="row" style="margin-bottom:8px"><button class="btn green sm" data-cert>' + ic('down') + ' Jana sijil PDF (semua peserta selesai)</button><span class="small muted">Status <b>Selesai</b> sahaja. Kedudukan podium dapat Sijil Pencapaian, lain-lain Sijil Penyertaan.</span></div>' +
       (isSuper() ? '<div class="row" style="margin-bottom:12px"><button class="btn sm" data-x="csv">' + ic('down') + ' CSV pendaftaran</button><button class="btn dark sm" data-x="tsv">' + ic('copy') + ' Salin untuk Google Sheet / borang</button><label class="small"><input type="checkbox" data-incl> termasuk yang masih "Minat"</label></div>' : '<p class="small muted">Eksport data peribadi untuk pendaftaran hanya untuk superadmin.</p>') +
       '<p class="small muted" style="margin:0 0 8px">Kebenaran ibu bapa disahkan <b>untuk setiap pertandingan</b>. Pemain hanya boleh diluluskan selepas borang kebenaran untuk pertandingan ini diterima.</p>' +
-      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pemain</th><th>Layak</th><th>Kebenaran ibu bapa</th><th>Status</th><th>Kedudukan</th><th>Skor / catatan</th><th>Pasukan</th><th></th></tr></thead><tbody>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pemain</th><th>Layak</th><th>Kebenaran ibu bapa</th><th>Status</th><th>Kedudukan</th><th>Skor / catatan</th><th>Pasukan</th><th>Kapten</th><th></th></tr></thead><tbody>' +
       (ps.length ? ps.map(function (p) {
         return '<tr data-pid="' + esc(p.PID) + '"><td><b>' + esc(p.IGN) + '</b><div class="small muted">' + esc(p.NamaPenuh) + '</div></td><td>' + (p.eligible ? '<span class="chip green">Layak</span>' : '<span class="chip red">Disekat</span>') + '</td>' +
           '<td><select class="inp" name="Kebenaran" style="margin:0;min-width:120px"><option value=""' + (p.Kebenaran === 'Ya' ? '' : ' selected') + '>Belum</option><option value="Ya"' + (p.Kebenaran === 'Ya' ? ' selected' : '') + '>Ya, diterima</option></select>' + (p.TarikhKebenaran ? '<div class="small muted">' + esc(fmtD(p.TarikhKebenaran)) + '</div>' : '') + '</td>' +
@@ -1421,8 +1462,10 @@
           '<td><select class="inp" name="Kedudukan" style="margin:0;min-width:140px">' + CFG.KEDUDUKAN.map(function (s) { return '<option value="' + esc(s) + '"' + (s === p.Kedudukan ? ' selected' : '') + '>' + esc(s || '—') + '</option>'; }).join('') + '</select></td>' +
           '<td><input class="inp" name="Skor" value="' + esc(p.Skor) + '" placeholder="cth 4/32" style="margin:0;min-width:90px"></td>' +
           '<td><input class="inp" name="Pasukan" value="' + esc(p.Pasukan) + '" placeholder="KAGE A" style="margin:0;min-width:90px"></td>' +
+          '<td><select class="inp" name="Kapten" style="margin:0;min-width:96px"><option value="">—</option><option value="Ya"' + (p.Kapten === 'Ya' ? ' selected' : '') + '>Kapten</option></select></td>' +
           '<td class="act"><button class="btn green xs" data-save>Simpan</button></td></tr>';
-      }).join('') : '<tr><td colspan="8"><div class="empty">Belum ada peserta</div></td></tr>') + '</tbody></table></div>' +
+      }).join('') : '<tr><td colspan="9"><div class="empty">Belum ada peserta</div></td></tr>') + '</tbody></table></div>' +
+      '<p class="small muted" style="margin:6px 0 0">Kapten: seorang bagi setiap pasukan (ikut lajur Pasukan). Kapten susun lineup &amp; pertukaran pemain setiap perlawanan dari portal pelajar (tab Pertandingan).</p><div data-lineups></div>' +
       '<div class="sec-title"><h2 style="font-size:28px">Tambah pemain terus</h2></div>' +
       '<div class="checks">' + (pool.length ? pool.map(function (s) {
         return '<label><input type="checkbox" value="' + esc(s.StudentID) + '"' + (s.eligible ? '' : ' disabled') + '> ' + esc(s.IGN) + ' <span class="muted small">' + esc(s.Role) + (s.eligible ? '' : ' · disekat') + '</span></label>';
@@ -1430,6 +1473,12 @@
       '<label class="small" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" data-keb> Borang kebenaran ibu bapa untuk pertandingan ini sudah diterima (terus diluluskan). Jika tidak ditanda, pemain ditambah sebagai Minat.</label>' +
       '<div class="row" style="margin-top:10px"><button class="btn sm" data-addp>' + ic('plus') + ' Tambah pemain</button>' +
       (utamaIds.length ? '<button class="btn dark sm" data-addu>' + ic('star') + ' Tambah Skuad Utama (' + utamaIds.length + ')</button>' : '') + '</div>', { wide: true });
+    A.call('LINEUPS', { tournId: tid }).then(function (ls) {
+      var box = m.body.querySelector('[data-lineups]');
+      if (!box || !ls.length) return;
+      box.innerHTML = '<div class="sec-title"><h2 style="font-size:28px">Lineup kapten <small>' + ls.length + ' perlawanan</small></h2></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pasukan</th><th>Perlawanan</th><th>Utama</th><th>Simpanan</th><th>Pertukaran</th><th>Keputusan</th></tr></thead><tbody>' +
+        ls.map(function (l) { return '<tr><td>' + esc(l.Pasukan || '—') + '</td><td><b>' + esc(l.Perlawanan) + '</b>' + (l.Lawan ? '<div class="small muted">vs ' + esc(l.Lawan) + '</div>' : '') + '</td><td class="small">' + esc(l.Utama.join(', ')) + '</td><td class="small">' + esc(l.Simpanan.join(', ') || '—') + '</td><td class="small">' + esc(l.Tukar || '—') + '</td><td>' + esc(l.Keputusan || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    }).catch(function () { });
 
     m.body.onclick = async function (e) {
       var tg = e.target;
@@ -1437,7 +1486,7 @@
       if (sv) {
         var tr = sv.closest('tr');
         var q = function (n) { return tr.querySelector('[name="' + n + '"]').value; };
-        await busy(sv, function () { return A.call('SET_PENYERTAAN', { pid: tr.dataset.pid, Kebenaran: q('Kebenaran'), Status: q('Status'), Kedudukan: q('Kedudukan'), Skor: q('Skor'), Pasukan: q('Pasukan') }); });
+        await busy(sv, function () { return A.call('SET_PENYERTAAN', { pid: tr.dataset.pid, Kebenaran: q('Kebenaran'), Status: q('Status'), Kedudukan: q('Kedudukan'), Skor: q('Skor'), Pasukan: q('Pasukan'), Kapten: q('Kapten') }); });
         toast('Disimpan'); await refresh(); return;
       }
       if (tg.closest('[data-addp]')) {
