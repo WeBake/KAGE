@@ -31,7 +31,10 @@
     sword: '<path d="M14.5 3H21v6.5L10 20.5 3.5 14z"/><path d="M5 19l-2 2M7 14l3 3"/>',
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
+    chat: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>',
     check: '<path d="M5 12l5 5 9-10"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
     key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -566,11 +569,13 @@
     var tabs = [['utama', 'Utama', 'home'], ['latihan', 'Latihan', 'target', pendingL + hadirKini], ['pertandingan', 'Pertandingan', 'trophy', openT], ['pasukan', 'Pasukan', 'users'], ['scrim', 'Scrim', 'sword'], ['ranking', 'Ranking', 'chart'], ['galeri', 'Galeri', 'image'], ['kage', 'KAGE', 'flag']];
     root.innerHTML = '<div class="wrap"><nav class="tabs">' + tabs.map(function (t) {
       return '<button data-tab="' + t[0] + '" class="' + (ST.tab === t[0] ? 'on' : '') + '">' + ic(t[2]) + esc(t[1]) + (t[3] ? '<span class="cnt">' + t[3] + '</span>' : '') + '</button>';
-    }).join('') + '</nav><main class="app" id="view"></main></div>';
+    }).join('') + '</nav><main class="app" id="view"></main></div>' +
+      '<button class="fab" type="button" data-fb title="Cadangan atau laporkan masalah portal">' + ic('chat') + '<span>Maklum balas</span></button>';
     root.querySelector('.tabs').onclick = function (e) {
       var b = e.target.closest('[data-tab]');
       if (b) { ST.tab = b.dataset.tab; renderStudent(); window.scrollTo(0, 0); }
     };
+    root.querySelector('[data-fb]').onclick = feedbackModal;
     var onTab = root.querySelector('.tabs .on'); if (onTab && onTab.scrollIntoView) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     var view = document.getElementById('view');
     view.innerHTML = ({ utama: sUtama, latihan: sLatihan, pertandingan: sPertandingan, pasukan: sPasukan, scrim: sScrim, ranking: sRanking, galeri: sGaleri, kage: sKage }[ST.tab])();
@@ -618,6 +623,40 @@
       '<details style="margin-top:6px"><summary class="small" style="cursor:pointer">Lihat rekod</summary><ul class="small" style="margin:6px 0 0;padding-left:18px">' + x.rekod.map(function (r) {
         return '<li>' + esc(fmtD(r.Tarikh)) + ' · ' + esc(r.Kategori) + (r.Catatan ? ' · ' + esc(r.Catatan) : '') + ' <b style="color:var(--red)">−' + esc(r.XP) + ' XP</b></li>';
       }).join('') + '</ul></details></div></div>';
+  }
+
+  /* ---------- Maklum balas pelajar ---------- */
+  var FB_ST = { 'Baru': '', 'Dalam tindakan': 'or', 'Selesai': 'green', 'Ditolak': 'red' };
+  function fbChip(st) { return '<span class="chip ' + (FB_ST[st] || '') + '">' + esc(st) + '</span>'; }
+  async function feedbackModal() {
+    var m = modal('Maklum balas portal', '<p class="small muted" style="margin-top:-4px">Ada cadangan penambahbaikan atau jumpa masalah dalam portal KAGE? Beritahu guru penasihat di sini. Hanya admin yang nampak mesej anda.</p>' +
+      '<div class="form-grid"><label class="f">Jenis<select data-j><option>Cadangan</option><option>Masalah / bug</option><option>Lain-lain</option></select></label>' +
+      '<label class="f">Tajuk<input data-t maxlength="100" placeholder="cth: Butang upload SS tak jalan"></label>' +
+      '<label class="f full">Mesej<textarea data-m maxlength="1500" rows="5" placeholder="Terangkan apa yang berlaku atau apa cadangan anda. Untuk masalah: tab mana, apa anda tekan, apa keluar."></textarea></label></div>' +
+      '<div class="err" data-err></div><button class="btn block" data-send>Hantar</button>' +
+      '<div class="sec-title"><h2 style="font-size:24px">Maklum balas saya</h2></div><div data-mine>' + spinner() + '</div>');
+    async function loadMine() {
+      var box = m.body.querySelector('[data-mine]');
+      try {
+        var list = await A.call('MY_FEEDBACK');
+        box.innerHTML = list.length ? list.map(function (f) {
+          return '<div class="card" style="margin-bottom:10px;padding:12px 14px"><div class="row between"><b>' + esc(f.Tajuk) + '</b>' + fbChip(f.Status) + '</div>' +
+            '<div class="small muted">' + esc(f.Jenis) + ' · ' + esc(fmtD(String(f.Tarikh).slice(0, 10))) + '</div><p class="small" style="margin:6px 0 0;white-space:pre-wrap">' + esc(f.Mesej) + '</p>' +
+            (f.Balasan ? '<div class="banner" style="margin-top:8px;padding:8px 10px"><div><h4 style="font-size:13px;margin:0 0 2px">Balasan guru</h4><div class="small" style="white-space:pre-wrap">' + esc(f.Balasan) + '</div></div></div>' : '') + '</div>';
+        }).join('') : '<div class="small muted">Belum ada maklum balas.</div>';
+      } catch (e) { box.innerHTML = '<div class="small muted">' + esc(e.message) + '</div>'; }
+    }
+    loadMine();
+    m.body.querySelector('[data-send]').onclick = async function () {
+      var err = m.body.querySelector('[data-err]'); err.textContent = '';
+      var t = m.body.querySelector('[data-t]').value.trim(), msg = m.body.querySelector('[data-m]').value.trim();
+      if (!t || !msg) { err.textContent = 'Isi tajuk dan mesej.'; return; }
+      try {
+        await busy(this, function () { return A.call('SEND_FEEDBACK', { jenis: m.body.querySelector('[data-j]').value, tajuk: t, mesej: msg }); });
+        m.body.querySelector('[data-t]').value = ''; m.body.querySelector('[data-m]').value = '';
+        toast('Terima kasih. Maklum balas dihantar kepada guru penasihat.'); loadMine();
+      } catch (e) { err.textContent = e.message; }
+    };
   }
 
   function sUtama() {
@@ -1013,7 +1052,7 @@
     var pendMinat = a.penyertaan.filter(function (p) { return p.Status === 'Minat'; }).length;
     var tabs = [['ringkasan', 'Ringkasan', 'home']];
     if (isSuper()) tabs.push(['pelajar', 'Pelajar', 'users'], ['permohonan', 'Permohonan', 'plus', a.permohonanBaru]);
-    tabs.push(['pertandingan', 'Pertandingan', 'trophy', pendMinat], ['latihan', 'Latihan', 'target', pendSS], ['kehadiran', 'Kehadiran', 'cal'], ['disiplin', 'Disiplin', 'alert'], ['scrim', 'Scrim', 'sword'], ['pasukan', 'Pasukan', 'users'], ['sekatan', 'Sekatan', 'lock'], ['organisasi', 'Organisasi', 'flag'], ['galeri', 'Galeri', 'image']);
+    tabs.push(['pertandingan', 'Pertandingan', 'trophy', pendMinat], ['latihan', 'Latihan', 'target', pendSS], ['kehadiran', 'Kehadiran', 'cal'], ['disiplin', 'Disiplin', 'alert'], ['scrim', 'Scrim', 'sword'], ['maklumbalas', 'Maklum balas', 'chat', (ST.adm.fbBaru || 0)], ['pasukan', 'Pasukan', 'users'], ['sekatan', 'Sekatan', 'lock'], ['organisasi', 'Organisasi', 'flag'], ['galeri', 'Galeri', 'image']);
     if (isSuper()) tabs.push(['kewangan', 'Kewangan', 'chart'], ['akademik', 'Akademik', 'chart'], ['tetapan', 'Tetapan', 'edit'], ['pdpa', 'Data & PDPA', 'shield'], ['pengguna', 'Pengguna', 'key'], ['audit', 'Audit', 'list']);
     root.innerHTML = '<div class="wrap"><nav class="tabs">' + tabs.map(function (t) {
       return '<button data-tab="' + t[0] + '" class="' + (ST.tab === t[0] ? 'on' : '') + '">' + ic(t[2]) + esc(t[1]) + (t[3] ? '<span class="cnt">' + t[3] + '</span>' : '') + '</button>';
@@ -1024,7 +1063,7 @@
     };
     var onTab = root.querySelector('.tabs .on'); if (onTab && onTab.scrollIntoView) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     var view = document.getElementById('view');
-    var fn = { ringkasan: aRingkasan, pelajar: aPelajar, pertandingan: aPertandingan, latihan: aLatihan, pasukan: aPasukan, sekatan: aEntity, organisasi: aEntity, akademik: aAkademik, permohonan: aPermohonan, kehadiran: aKehadiran, disiplin: aDisiplin, scrim: aScrim, pdpa: aPdpa, kewangan: aKewangan, tetapan: aTetapan, galeri: aGaleri, pengguna: aPengguna, audit: aAudit }[ST.tab];
+    var fn = { ringkasan: aRingkasan, pelajar: aPelajar, pertandingan: aPertandingan, latihan: aLatihan, pasukan: aPasukan, sekatan: aEntity, organisasi: aEntity, akademik: aAkademik, permohonan: aPermohonan, kehadiran: aKehadiran, disiplin: aDisiplin, maklumbalas: aMaklumBalas, scrim: aScrim, pdpa: aPdpa, kewangan: aKewangan, tetapan: aTetapan, galeri: aGaleri, pengguna: aPengguna, audit: aAudit }[ST.tab];
     Promise.resolve(fn(view)).then(function () { hydrate(view); });
   }
 
@@ -1312,6 +1351,7 @@
     { k: 'Pautan', l: 'Pautan poster / peraturan (https://)', full: 1 },
     { k: 'Status', l: 'Status', t: 'select', o: ['Dibuka', 'Ditutup', 'Selesai'] },
     { k: 'Awam', l: 'Papar di laman awam?', t: 'select', o: [['Tidak', 'Tidak'], ['Ya', 'Ya']] },
+    { k: 'PaparPemain', l: 'Senarai pemain di laman awam', t: 'select', o: [['Ya', 'Papar (IGN & role sahaja)'], ['Tidak', 'Sembunyi']], hint: 'Pemain Diluluskan / Selesai dalam Peserta. Nama penuh & foto tidak dipapar.' },
     { k: 'Keputusan', l: 'Keputusan KAGE (laman awam)', ph: 'cth: 4/32 atau 9-12/32', hint: 'Isi selepas tamat. Format kedudukan/jumlah pasukan.' },
     { k: 'Pencapaian', l: 'Pencapaian (medal di laman)', t: 'select', o: CFG.KEDUDUKAN.map(function (x) { return [x, x || '— tiada medal —']; }) },
     { k: 'Keterangan', l: 'Keterangan untuk pelajar', t: 'textarea', full: 1 }
@@ -2391,6 +2431,42 @@
         m.close(); toast('Scrim disimpan. XP pemain dikemas kini.'); aScrim(parentView);
       } catch (er) { m.body.querySelector('[data-err]').textContent = er.message; }
       finally { sv.disabled = false; }
+    };
+  }
+
+  /* ---------- Maklum balas (admin) ---------- */
+  async function aMaklumBalas(view) {
+    view.innerHTML = spinner();
+    var list;
+    try { list = await A.call('FEEDBACK'); } catch (e) { view.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+    var f = ST.fbFilter || 'Aktif';
+    var shown = list.filter(function (x) { return f === 'Semua' || (f === 'Aktif' ? (x.Status === 'Baru' || x.Status === 'Dalam tindakan') : x.Status === f); });
+    var n = function (st) { return list.filter(function (x) { return x.Status === st; }).length; };
+    view.innerHTML = '<div class="toolbar"><h2 style="font-size:36px">Maklum balas</h2><div class="arena-filter" style="margin:0">' +
+      ['Aktif', 'Selesai', 'Ditolak', 'Semua'].map(function (k) { return '<button data-ff="' + k + '" class="' + (f === k ? 'on' : '') + '">' + k + '</button>'; }).join('') + '</div></div>' +
+      '<p class="small muted" style="margin-top:-4px">Cadangan dan laporan masalah daripada pelajar melalui butang Maklum balas di portal. Balasan anda dipapar kepada pelajar itu sahaja.</p>' +
+      '<div class="grid g4">' + tile('chat', n('Baru'), 'Baru', 'Belum dibaca') + tile('clock', n('Dalam tindakan'), 'Dalam tindakan', '') + tile('check', n('Selesai'), 'Selesai', '') + tile('x', n('Ditolak'), 'Ditolak', '') + '</div>' +
+      '<div style="margin-top:16px">' + (shown.length ? shown.map(function (x) {
+        return '<div class="card" style="margin-bottom:12px"><div class="row between" style="align-items:flex-start"><div><h3 style="margin:0 0 2px">' + esc(x.Tajuk) + '</h3>' +
+          '<div class="small muted">' + esc(x.IGN) + (x.Divisyen ? ' · ' + esc(gameName(x.Divisyen)) : '') + ' · ' + esc(x.Jenis) + ' · ' + esc(fmtD(String(x.Tarikh).slice(0, 10))) + ' ' + esc(String(x.Tarikh).slice(11, 16)) + '</div></div>' + fbChip(x.Status) + '</div>' +
+          '<p style="white-space:pre-wrap;margin:10px 0">' + esc(x.Mesej) + '</p>' +
+          (x.Balasan ? '<div class="small" style="border-left:3px solid var(--or);padding-left:10px;margin-bottom:10px;white-space:pre-wrap"><b>Balasan (' + esc(x.DibalasOleh) + '):</b> ' + esc(x.Balasan) + '</div>' : '') +
+          '<div class="row" style="gap:6px"><button class="btn sm" data-rep="' + esc(x.FID) + '">' + ic('edit') + ' Balas / status</button><button class="btn dark xs" data-fdel="' + esc(x.FID) + '">' + ic('trash') + '</button></div></div>';
+      }).join('') : '<div class="empty">Tiada maklum balas dalam senarai ini.</div>') + '</div>';
+    view.onclick = async function (e) {
+      var t = e.target;
+      var ff = t.closest('[data-ff]'); if (ff) { ST.fbFilter = ff.dataset.ff; return aMaklumBalas(view); }
+      var rp = t.closest('[data-rep]');
+      if (rp) {
+        var x = list.filter(function (y) { return y.FID === rp.dataset.rep; })[0];
+        return openForm({
+          title: 'Balas: ' + x.Tajuk, data: { Status: x.Status === 'Baru' ? 'Dalam tindakan' : x.Status, Balasan: x.Balasan },
+          fields: [{ k: 'Status', l: 'Status', t: 'select', o: ['Baru', 'Dalam tindakan', 'Selesai', 'Ditolak'] }, { k: 'Balasan', l: 'Balasan kepada pelajar (pilihan)', t: 'textarea', full: 1 }],
+          onSave: async function (v) { await A.call('REPLY_FEEDBACK', { id: x.FID, status: v.Status, balasan: v.Balasan }); toast('Disimpan'); await loadAdmin(true); }
+        });
+      }
+      var fd = t.closest('[data-fdel]');
+      if (fd) { if (!(await confirmBox('Padam maklum balas ini?', 'Padam'))) return; await A.call('DELETE_FEEDBACK', { id: fd.dataset.fdel }); toast('Dipadam'); aMaklumBalas(view); }
     };
   }
 

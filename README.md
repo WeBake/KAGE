@@ -158,6 +158,17 @@ Sesi dalam tab **Kehadiran** kini ada **Jenis**: Latihan game, Latihan fizikal, 
 - Fizikal dan mesyuarat ialah **XP tambahan** sahaja: tak hadir tak jejaskan peratus kehadiran atau skor prestasi (yang hanya kira latihan game).
 - Lencana baharu: Ahli Komited (5 mesyuarat), Atlet E-Sukan (10 latihan fizikal), Adab Juara (10 sesi tanpa rekod mencarut).
 
+## Maklum balas pelajar
+
+Pelajar tekan butang terapung **Maklum balas** (bucu kanan bawah portal) untuk hantar cadangan atau laporkan masalah (had 5 sehari). Admin urus di tab **Maklum balas**: tukar status (Baru, Dalam tindakan, Selesai, Ditolak) dan balas. Balasan hanya dipapar kepada pelajar itu. Sheet: `MaklumBalas` (dicipta automatik). Dipadam sekali bila rekod pelajar dipadam.
+
+## Halaman pertandingan awam
+
+Di laman utama, pengunjung boleh klik mana-mana pertandingan dalam Laluan Arena atau hebahan akan datang untuk lihat butiran, **senarai pemain KAGE** dan **gambar**.
+- Pertandingan mesti bertanda *Papar di laman awam = Ya*.
+- Pemain: diambil dari Pertandingan → Peserta (status Diluluskan atau Selesai). Hanya IGN, role dan nama pasukan dipapar, tiada nama penuh, foto profil atau ID game. Medan *Senarai pemain di laman awam* boleh ditukar ke Sembunyi.
+- Gambar: Pertandingan → butang **Gambar**. Fail disimpan dalam Google Drive pemilik Sheet, folder `KAGE - Galeri & Foto Pemain (PERSENDIRIAN)`. Hanya gambar bertanda Awam keluar di laman awam.
+
 ## Log scrim
 
 Tab **Scrim**: rekod scrim dalaman, scrim luar atau custom tapisan, iaitu skor dan statistik setiap pemain (MLBB: K/D/A & hero; PUBG: kill/mati/assist & senjata; eFootball: gol/bolos/assist & formasi) serta MVP.

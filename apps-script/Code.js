@@ -23,7 +23,7 @@ var SHEETS = {
   Users: ['Username', 'Role', 'StudentID', 'NamaPaparan', 'Salt', 'Hash', 'MustChange', 'Aktif', 'LastLogin'],
   Pasukan: ['TeamID', 'Divisyen', 'NamaPasukan', 'Jenis', 'Ahli', 'Catatan', 'Kod', 'Kapten'],
   Pertandingan: ['TournID', 'Nama', 'Divisyen', 'Jenis', 'TarikhMula', 'TarikhTutup', 'Lokasi', 'Yuran', 'Hadiah',
-    'Pautan', 'Status', 'Keterangan', 'Awam', 'SlotMaks', 'Keputusan', 'Pencapaian', 'MinXP'],
+    'Pautan', 'Status', 'Keterangan', 'Awam', 'SlotMaks', 'Keputusan', 'Pencapaian', 'MinXP', 'PaparPemain'],
   Penyertaan: ['PID', 'TournID', 'StudentID', 'Pasukan', 'Status', 'Kedudukan', 'Skor', 'Catatan', 'TarikhMohon', 'Kebenaran', 'TarikhKebenaran'],
   Latihan: ['LatihanID', 'Divisyen', 'Minggu', 'Tajuk', 'Arahan', 'TarikhAkhir', 'XP'],
   Hantaran: ['HID', 'LatihanID', 'StudentID', 'FileID', 'Catatan', 'Status', 'TarikhHantar', 'DisemakOleh', 'KomenJurulatih'],
@@ -35,6 +35,7 @@ var SHEETS = {
   Tetapan: ['Kunci', 'Nilai'],
   Sesi: ['SesiID', 'Tarikh', 'Divisyen', 'Tajuk', 'Mula', 'Tamat', 'Rahsia', 'XP', 'Status', 'DibuatOleh', 'Susunan', 'Jenis'],
   Disiplin: ['DID', 'StudentID', 'Tarikh', 'Kategori', 'Catatan', 'XP', 'DirekodOleh'],
+  MaklumBalas: ['FID', 'Tarikh', 'StudentID', 'Jenis', 'Tajuk', 'Mesej', 'Status', 'Balasan', 'DibalasOleh', 'TarikhBalas'],
   Kehadiran: ['KID', 'SesiID', 'StudentID', 'Status', 'Masa', 'Cara', 'Catatan'],
   Scrim: ['ScrimID', 'Tarikh', 'Divisyen', 'Jenis', 'PasukanA', 'PasukanB', 'SkorA', 'SkorB', 'Catatan', 'DirekodOleh', 'Kedudukan', 'JumlahPasukan', 'TeamA', 'TeamB'],
   ScrimStat: ['SSID', 'ScrimID', 'StudentID', 'Pihak', 'Hero', 'K', 'D', 'A', 'MVP'],
@@ -80,6 +81,7 @@ var PUB = null, STU = ['pelajar'], ADM = ['admin', 'superadmin'], SUP = ['supera
 var ACTIONS = {
   PUBLIC_INFO: { roles: PUB, fn: publicInfo_ },
   PUBLIC_GALLERY: { roles: PUB, fn: publicGallery_ },
+  PUBLIC_TOURNAMENT: { roles: PUB, fn: publicTournament_ },
   PUBLIC_MEDIA_FULL: { roles: PUB, fn: function (b) { return mediaFull_(b, null); } },
   MEDIA_THUMBS: { roles: ANY, fn: mediaThumbs_ },
   MEDIA_FULL: { roles: ANY, fn: mediaFull_ },
@@ -130,6 +132,11 @@ var ACTIONS = {
   SAVE_SCRIM: { roles: ADM, fn: saveScrim_, write: true },
   DISIPLIN: { roles: ADM, fn: listDisiplin_ },
   SAVE_DISIPLIN: { roles: ADM, fn: saveDisiplin_, write: true },
+  SEND_FEEDBACK: { roles: STU, fn: sendFeedback_, write: true },
+  MY_FEEDBACK: { roles: STU, fn: myFeedback_ },
+  FEEDBACK: { roles: ADM, fn: listFeedback_ },
+  REPLY_FEEDBACK: { roles: ADM, fn: replyFeedback_, write: true },
+  DELETE_FEEDBACK: { roles: ADM, fn: deleteFeedback_, write: true },
   DELETE_DISIPLIN: { roles: ADM, fn: deleteDisiplin_, write: true },
   DELETE_SCRIM: { roles: ADM, fn: deleteScrim_, write: true },
   PDPA_STATUS: { roles: SUP, fn: pdpaStatus_ },
@@ -913,7 +920,7 @@ function publicInfo_() {
   var upcoming = tours.filter(function (x) {
     return x.Awam === 'Ya' && x.Status !== 'Selesai' && (!x.TarikhMula || x.TarikhMula >= t);
   }).sort(function (a, b) { return a.TarikhMula < b.TarikhMula ? -1 : 1; }).slice(0, 6)
-    .map(function (x) { return pick_(x, ['Nama', 'Divisyen', 'Jenis', 'TarikhMula', 'Lokasi', 'Hadiah', 'Status']); });
+    .map(function (x) { return pick_(x, ['TournID', 'Nama', 'Divisyen', 'Jenis', 'TarikhMula', 'Lokasi', 'Hadiah', 'Status']); });
   var selesai = {};
   pen.forEach(function (p) { if (p.Status === 'Selesai') selesai[p.TournID] = 1; });
   var sejarah = tours.filter(function (x) { return x.Awam === 'Ya' && x.Status === 'Selesai'; })
@@ -923,6 +930,75 @@ function publicInfo_() {
     ahli: counts, jumlahAhli: pel.length, upcoming: upcoming, sejarah: sejarah,
     pertandinganDisertai: Math.max(Object.keys(selesai).length, sejarah.length)
   };
+}
+
+/** Butiran satu pertandingan awam: pemain (IGN & role sahaja, tanpa nama penuh/foto) + gambar bertanda Awam. */
+function publicTournament_(b) {
+  var t = rows_('Pertandingan').filter(function (x) { return x.TournID === String(b.id || '') && x.Awam === 'Ya'; })[0];
+  if (!t) throw new Error('Pertandingan tidak dijumpai');
+  var byId = {};
+  rows_('Pelajar').forEach(function (p) { byId[p.StudentID] = p; });
+  var pemain = [];
+  if (t.PaparPemain !== 'Tidak') {
+    pemain = rows_('Penyertaan').filter(function (p) { return p.TournID === t.TournID && (p.Status === 'Diluluskan' || p.Status === 'Selesai') && byId[p.StudentID]; })
+      .map(function (p) { var x = byId[p.StudentID]; return { IGN: x.IGN || '—', Role: x.Role || '', Divisyen: x.Divisyen, Pasukan: p.Pasukan || '' }; })
+      .sort(function (a, c) { return (a.Pasukan + a.IGN).localeCompare(c.Pasukan + c.IGN); });
+  }
+  var rank = { Pencapaian: 0, Keputusan: 1, Aktiviti: 2, Hebahan: 3 };
+  var gambar = rows_('Media').filter(function (m) { return m.Jenis === 'Pertandingan' && m.Awam === 'Ya' && m.RujukanID === t.TournID; })
+    .sort(function (a, c) { return (rank[a.Kategori] || 9) - (rank[c.Kategori] || 9); })
+    .map(function (m) { return { MediaID: m.MediaID, Kategori: m.Kategori, Tajuk: m.Tajuk }; });
+  var th = mediaThumbs_({ ids: gambar.slice(0, 24).map(function (m) { return m.MediaID; }) });
+  gambar.forEach(function (m) { m.thumb = th[m.MediaID] || ''; });
+  return { tour: pick_(t, ['TournID', 'Nama', 'Divisyen', 'Jenis', 'TarikhMula', 'TarikhTutup', 'Lokasi', 'Hadiah', 'Status', 'Keterangan', 'Keputusan', 'Pencapaian']),
+    pemain: pemain, papar: t.PaparPemain !== 'Tidak', gambar: gambar };
+}
+
+/* ============================== MAKLUM BALAS ============================== */
+var FB_JENIS = ['Cadangan', 'Masalah / bug', 'Lain-lain'];
+var FB_STATUS = ['Baru', 'Dalam tindakan', 'Selesai', 'Ditolak'];
+
+function sendFeedback_(b, s) {
+  var c = CacheService.getScriptCache(), rk = 'fb_' + s.sid, n = Number(c.get(rk) || 0);
+  if (n >= 5) throw new Error('Had 5 maklum balas sehari. Cuba lagi esok.');
+  var o = {
+    FID: newId_('FB'), Tarikh: now_(), StudentID: s.sid, Jenis: oneOf_(b.jenis || 'Cadangan', FB_JENIS, 'Jenis'),
+    Tajuk: req_(b.tajuk, 'Tajuk').slice(0, 100), Mesej: req_(b.mesej, 'Mesej').slice(0, 1500), Status: 'Baru', Balasan: '', DibalasOleh: '', TarikhBalas: ''
+  };
+  upsert_('MaklumBalas', o);
+  c.put(rk, String(n + 1), 86400);
+  return { FID: o.FID };
+}
+
+function myFeedback_(b, s) {
+  return rows_('MaklumBalas').filter(function (f) { return f.StudentID === s.sid; })
+    .sort(function (a, c) { return a.Tarikh < c.Tarikh ? 1 : -1; }).slice(0, 30)
+    .map(function (f) { return pick_(f, ['FID', 'Tarikh', 'Jenis', 'Tajuk', 'Mesej', 'Status', 'Balasan', 'TarikhBalas']); });
+}
+
+function listFeedback_() {
+  var byId = {};
+  rows_('Pelajar').forEach(function (p) { byId[p.StudentID] = p; });
+  return rows_('MaklumBalas').sort(function (a, c) { return a.Tarikh < c.Tarikh ? 1 : -1; }).slice(0, 300).map(function (f) {
+    var c = strip_(f), p = byId[f.StudentID];
+    c.IGN = p ? p.IGN : '(dipadam)'; c.Divisyen = p ? p.Divisyen : '';
+    return c;
+  });
+}
+
+function replyFeedback_(b, s) {
+  var f = rows_('MaklumBalas').filter(function (x) { return x.FID === String(b.id || ''); })[0];
+  if (!f) throw new Error('Maklum balas tidak dijumpai');
+  var o = { FID: f.FID, Status: oneOf_(b.status || f.Status, FB_STATUS, 'Status') };
+  if (b.balasan !== undefined) { o.Balasan = String(b.balasan).trim().slice(0, 1000); o.DibalasOleh = s.u; o.TarikhBalas = now_(); }
+  upsert_('MaklumBalas', o);
+  return { done: true };
+}
+
+function deleteFeedback_(b, s) {
+  deleteWhere_('MaklumBalas', function (x) { return x.FID === String(b.id || ''); });
+  audit_(s.u, 'DELETE_FEEDBACK', b.id);
+  return { done: true };
 }
 
 /* ============================== PELAJAR ============================== */
@@ -1156,6 +1232,7 @@ function adminData_(b, s) {
     }),
     akademik: s.role === 'superadmin' ? rows_('Akademik').map(strip_) : [],
     permohonanBaru: s.role === 'superadmin' ? rows_('Permohonan').filter(function (a) { return a.Status === 'Baru'; }).length : 0,
+    fbBaru: rows_('MaklumBalas').filter(function (f) { return f.Status === 'Baru'; }).length,
     senarai: { MLBB: senarai_('MLBB'), PUBG: senarai_('PUBG'), EFOOTBALL: senarai_('EFOOTBALL') }
   };
 }
@@ -1167,6 +1244,7 @@ var ENTITY_RULES = {
     oneOf_(o.Status || 'Dibuka', ['Dibuka', 'Ditutup', 'Selesai'], 'Status');
     o.Status = o.Status || 'Dibuka';
     o.Awam = o.Awam === 'Ya' ? 'Ya' : 'Tidak';
+    if (o.PaparPemain !== undefined) o.PaparPemain = o.PaparPemain === 'Tidak' ? 'Tidak' : 'Ya';
     if (o.Pencapaian !== undefined) oneOf_(o.Pencapaian, KEDUDUKAN, 'Pencapaian');
     if (o.MinXP !== undefined && o.MinXP !== '' && (isNaN(Number(o.MinXP)) || Number(o.MinXP) < 0)) throw new Error('XP minimum mesti nombor');
   },
@@ -1372,6 +1450,7 @@ function deleteStudent_(b, s) {
   deleteWhere_('Kehadiran', function (k) { return k.StudentID === id; });
   deleteWhere_('ScrimStat', function (k) { return k.StudentID === id; });
   deleteWhere_('Disiplin', function (k) { return k.StudentID === id; });
+  deleteWhere_('MaklumBalas', function (k) { return k.StudentID === id; });
   rows_('Permohonan').forEach(function (a) { if (a.StudentID === id) deleteApplication_({ id: a.AppID }, s); });
   rows_('Media').forEach(function (m) { if (m.Jenis === 'Pemain' && m.RujukanID === id) removeMedia_(m); });
   deleteWhere_('Sekatan', function (x) { return x.StudentID === id; });

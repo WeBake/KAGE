@@ -171,10 +171,51 @@
 
   document.addEventListener('click', function (e) {
     var h = e.target.closest('.hcard.has-img, .mt-pics');
-    if (!h) return;
-    var pics = picsOf(h.getAttribute('data-tid'));
-    if (pics.length) openCarousel(pics, 0);
+    if (h) { var pics = picsOf(h.getAttribute('data-tid')); if (pics.length) openCarousel(pics, 0); return; }
+    var t = e.target.closest('.mt[data-tid], [data-tour]');
+    if (t) { var id = t.getAttribute('data-tid') || t.getAttribute('data-tour'); if (id) openTour(id); }
   });
+
+  /* Butiran pertandingan: pemain (IGN & role sahaja) + gambar */
+  var ROLE_S = { 'Roamer': 'ROAM', 'Jungler': 'JGL', 'Mid Laner': 'MID', 'EXP Laner': 'EXP', 'Gold Laner': 'GOLD', 'IGL (In-Game Leader)': 'IGL', 'Fragger / Assaulter': 'FRAG', 'Support': 'SUP', 'Sniper': 'SNP', 'Scout': 'SCT' };
+  function fmtTarikh(d) { d = String(d || ''); return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : ''; }
+  function openTour(id) {
+    var bg = document.createElement('div'); bg.className = 'tmodal';
+    bg.innerHTML = '<div class="tm-box" role="dialog" aria-modal="true"><button class="x" type="button" aria-label="Tutup">&times;</button><div class="tm-body"><div class="tm-load">Memuatkan...</div></div></div>';
+    document.body.appendChild(bg); document.body.style.overflow = 'hidden';
+    function close() { bg.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', key); }
+    function key(e) { if (e.key === 'Escape' && !document.querySelector('.modal-bg')) close(); }
+    document.addEventListener('keydown', key);
+    bg.addEventListener('click', function (e) { if (e.target === bg || e.target.closest('.x')) close(); });
+    var body = bg.querySelector('.tm-body');
+    window.KAGE_API.call('PUBLIC_TOURNAMENT', { id: id }).then(function (d) {
+      var t = d.tour, r = result(t);
+      (d.gambar || []).forEach(function (m) { if (m.thumb) thumbs[m.MediaID] = m.thumb; });
+      var grp = {};
+      d.pemain.forEach(function (p) { var k = p.Pasukan || ''; (grp[k] = grp[k] || []).push(p); });
+      var keys = Object.keys(grp).sort();
+      body.innerHTML = '<div class="tm-head g-' + gk(t.Divisyen) + '"><span class="gwm gl-' + gk(t.Divisyen) + ' wm-strip"></span>' +
+        '<div class="mt-type"><i></i>' + esc(JENIS[t.Jenis] || t.Jenis || '') + ' · ' + esc(GAME[t.Divisyen] || t.Divisyen) + '</div><h2>' + esc(t.Nama) + '</h2>' +
+        '<p>' + [fmtTarikh(t.TarikhMula), t.Lokasi, t.Hadiah ? 'Hadiah: ' + t.Hadiah : ''].filter(Boolean).map(esc).join(' · ') + '</p>' +
+        (t.Status === 'Selesai' && (t.Keputusan || t.Pencapaian) ? '<div class="tm-res"><b>' + esc(r.big) + (r.small ? '<small>' + esc(r.small) + '</small>' : '') + '</b><span>' + esc(r.label || 'Keputusan') + '</span></div>' : '') + '</div>' +
+        (t.Keterangan ? '<p class="tm-desc">' + esc(t.Keterangan) + '</p>' : '') +
+        '<h3 class="tm-sec">Pemain KAGE <small>' + d.pemain.length + '</small></h3>' +
+        (d.pemain.length ? keys.map(function (k) {
+          return (k && keys.length > 1 ? '<div class="tm-team">' + esc(k) + '</div>' : (k ? '<div class="tm-team">' + esc(k) + '</div>' : '')) + '<div class="tm-players">' + grp[k].map(function (p) {
+            var ini = String(p.IGN || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?';
+            return '<div class="tm-p"><span class="tm-av g-' + gk(p.Divisyen) + '">' + esc(ini) + '</span><b>' + esc(p.IGN) + '</b>' + (p.Role ? '<em>' + esc(ROLE_S[p.Role] || p.Role) + '</em>' : '') + '</div>';
+          }).join('') + '</div>';
+        }).join('') : '<div class="tm-empty">' + (d.papar ? 'Senarai pemain belum dikemas kini.' : 'Senarai pemain tidak dipaparkan untuk pertandingan ini.') + '</div>') +
+        '<h3 class="tm-sec">Gambar <small>' + d.gambar.length + '</small></h3>' +
+        (d.gambar.length ? '<div class="tm-gal">' + d.gambar.map(function (g, i) {
+          return '<figure data-ti="' + i + '"><img data-mid="' + esc(g.MediaID) + '" alt="' + esc(g.Tajuk || t.Nama) + '" loading="lazy">' + (g.Tajuk ? '<figcaption>' + esc(g.Tajuk) + '</figcaption>' : '') + '</figure>';
+        }).join('') + '</div>' : '<div class="tm-empty">Belum ada gambar.</div>');
+      fillImgs(body);
+      needThumbs(d.gambar.map(function (g) { return g.MediaID; })).then(function () { fillImgs(body); });
+      var gal = body.querySelector('.tm-gal');
+      if (gal) gal.onclick = function (e) { var f = e.target.closest('[data-ti]'); if (f) openCarousel(d.gambar, +f.getAttribute('data-ti')); };
+    }).catch(function (er) { body.innerHTML = '<div class="tm-empty">' + esc(er.message || 'Gagal memuatkan') + '</div>'; });
+  }
 
   function renderGallery() {
     var list = media.slice(0, 24);
@@ -198,11 +239,11 @@
     var el = document.getElementById('next-up');
     if (!up || !up.length) { el.innerHTML = ''; return; }
     var n = up[0];
-    el.innerHTML = '<div class="next-up"><div><div class="k">PERTANDINGAN AKAN DATANG</div><h3>' + esc(n.Nama) + '</h3><p>' +
+    el.innerHTML = '<div class="next-up"' + (n.TournID ? ' data-tour="' + esc(n.TournID) + '" style="cursor:pointer"' : '') + '><div><div class="k">PERTANDINGAN AKAN DATANG</div><h3>' + esc(n.Nama) + '</h3><p>' +
       [JENIS[n.Jenis] || n.Jenis, GAME[n.Divisyen] || n.Divisyen, n.Lokasi, n.Hadiah].filter(Boolean).map(esc).join(' · ') + '</p></div>' +
       (n.TarikhMula ? '<div class="countdown" data-cd="' + esc(n.TarikhMula) + '">' + cd(n.TarikhMula) + '</div>' : '') + '</div>' +
       (up.length > 1 ? '<div class="row" style="margin-bottom:26px">' + up.slice(1).map(function (t) {
-        return '<span class="chip or">' + esc(t.Nama) + ' · ' + esc(String(t.TarikhMula).split('-').reverse().join('/')) + '</span>';
+        return '<span class="chip or"' + (t.TournID ? ' data-tour="' + esc(t.TournID) + '" style="cursor:pointer"' : '') + '>' + esc(t.Nama) + ' · ' + esc(String(t.TarikhMula).split('-').reverse().join('/')) + '</span>';
       }).join('') + '</div>' : '');
     setInterval(function () { var c = el.querySelector('[data-cd]'); if (c) c.innerHTML = cd(c.getAttribute('data-cd')); }, 30000);
   }
