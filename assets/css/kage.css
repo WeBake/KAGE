@@ -682,3 +682,22 @@ table.tbl td.act { white-space: nowrap; text-align: right; }
 .pc .tab img.lane { position: absolute; width: 1.3em; height: 1.3em; left: calc(50% - 2.65em); top: 2.4%; object-fit: contain; z-index: 1; }
 /* belakang kad: nama penuh satu baris supaya statistik tak tertolak ke bucu bawah */
 .pc .bk .fn { white-space: nowrap; text-overflow: ellipsis; max-height: none; }
+
+/* Lencana hero kegemaran (belakang kad) */
+.pc .hbs { display: flex; flex-wrap: wrap; justify-content: center; gap: .3em .35em; margin: .1em 0 .4em; }
+.pc .hbs .hbl { flex-basis: 100%; font-size: .5em; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; opacity: .75; }
+.pc .hbs .hbn { font-size: .55em; opacity: .7; }
+.pc .hb { --hc: #64748b; display: inline-flex; align-items: stretch; max-width: 48%; font-size: .62em; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25));
+  clip-path: polygon(0 0, 100% 0, calc(100% - .5em) 100%, 0 100%); }
+.pc .hb i { font-style: normal; font-weight: 900; font-size: .78em; letter-spacing: .04em; color: #fff; background: var(--hc); padding: .45em .4em .4em .45em; display: grid; place-items: center; }
+.pc .hb b { font-family: var(--font-d); font-style: italic; font-weight: 400; font-size: 1.15em; letter-spacing: .03em; text-transform: uppercase; color: #fff;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hc) 70%, #0b1020), #0b1020); padding: .32em .9em .28em .4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc .hb.h-tank { --hc: #2f7bf6; } .pc .hb.h-fighter { --hc: #e2483d; } .pc .hb.h-assassin { --hc: #7a3cf0; }
+.pc .hb.h-mage { --hc: #c041e8; } .pc .hb.h-marksman { --hc: #f08a1c; } .pc .hb.h-support { --hc: #1fae6a; }
+.pc .hb.h-ar, .pc .hb.h-smg, .pc .hb.h-lmg { --hc: #e2483d; } .pc .hb.h-dmr, .pc .hb.h-sniper { --hc: #2f7bf6; } .pc .hb.h-shotgun { --hc: #f08a1c; } .pc .hb.h-formasi { --hc: #1fae6a; }
+/* belakang kad: statistik 3 lajur supaya baris data muat atas bucu bawah */
+.pc .st { grid-template-columns: repeat(3, 1fr); column-gap: .2em; margin: .3em 0 .35em; text-align: center; }
+.pc .st div { flex-direction: column; align-items: center; gap: 0; line-height: 1.05; margin-bottom: .25em; }
+.pc .st b { min-width: 0; text-align: center; font-size: 1.3em; }
+.pc .st span { font-size: .62em; opacity: .85; }
+.pc .dl { margin: 0 8%; }

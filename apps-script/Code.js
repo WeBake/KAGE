@@ -784,6 +784,13 @@ function senarai_(div) {
   return out;
 }
 
+/** Nama kumpulan (role/jenis) bagi setiap hero dalam senarai, cth ['Fanny'] -> ['Assassin'] */
+var _heroGrp = {};
+function heroGroups_(div, names) {
+  if (!_heroGrp[div]) { var m = {}; senarai_(div).forEach(function (g) { g[1].forEach(function (h) { m[h.toLowerCase()] = g[0]; }); }); _heroGrp[div] = m; }
+  return (names || []).map(function (h) { return _heroGrp[div][String(h).toLowerCase()] || ''; });
+}
+
 function tingkatanOf_(p) {
   var t = Number(p.Tingkatan);
   if (t >= 1 && t <= 5) return t;
@@ -992,7 +999,7 @@ function dashboard_(b, s) {
       IGN: p.IGN, NamaPenuh: p.NamaPenuh, GameID: p.GameID, Role: p.Role, RankTertinggi: p.RankTertinggi, Divisyen: p.Divisyen,
       kumpulan: g ? g.NamaPasukan : '', kod: g ? g.Kod : '', kapten: !!(g && g.Kapten === p.StudentID), utama: utamaIds.indexOf(p.StudentID) >= 0,
       skor: o.skor || 0, kda: o.kda || 0, winRate: o.winRate || 0, hadir: o.hadir || 0, xp: o.xp || 0, level: o.level || '', main: o.main || 0, mvp: o.mvp || 0,
-      heroUtama: o.heroUtama || [], layak: o.layak !== false, foto: foto[p.StudentID] || '', me: p.StudentID === me.StudentID
+      heroUtama: o.heroUtama || [], heroKump: o.heroKump || heroGroups_(p.Divisyen, o.heroUtama), layak: o.layak !== false, foto: foto[p.StudentID] || '', me: p.StudentID === me.StudentID
     });
   });
   var teams = ctx.pasukan.filter(function (x) { return x.Divisyen === me.Divisyen; }).map(function (x) {
@@ -2566,7 +2573,7 @@ function performanceScores_(ctx, stats, div) {
     var skor = Math.round(100 * (0.30 * perf + 0.20 * win + 0.25 * hadirPct + 0.25 * (xp / maxXP)));
     out[p.StudentID] = {
       IGN: p.IGN, Role: p.Role, skor: skor, kda: a ? a.kda : 0, winRate: a ? a.winRate : 0, main: a ? a.main : 0,
-      mvp: a ? a.mvp : 0, heroUtama: a ? a.heroUtama : [], level: levelOf_(xp).name,
+      mvp: a ? a.mvp : 0, heroUtama: a ? a.heroUtama : [], heroKump: heroGroups_(div, a ? a.heroUtama : []), level: levelOf_(xp).name,
       hadir: Math.round(hadirPct * 100), xp: xp, layak: eligibility_(p, ctx.sekatan).eligible
     };
   });

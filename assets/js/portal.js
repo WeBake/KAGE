@@ -263,6 +263,7 @@
   /* ---------- Kad pemain (flip) ---------- */
   var ROLE_AB = { 'Roamer': 'ROAM', 'Jungler': 'JGL', 'Mid Laner': 'MID', 'EXP Laner': 'EXP', 'Gold Laner': 'GOLD', 'IGL (In-Game Leader)': 'IGL', 'Fragger / Assaulter': 'FRAG', 'Support': 'SUP', 'Sniper': 'SNP', 'Scout': 'SCT', 'Possession Game': 'POS', 'Quick Counter': 'QC', 'Long Ball Counter': 'LBC', 'Out Wide': 'WIDE', 'Long Ball': 'LB' };
   var STAT_AB = { MLBB: 'KDA', PUBG: 'AVK', EFOOTBALL: 'RAT' };
+  var HGRP_AB = { Tank: 'TK', Fighter: 'FG', Assassin: 'AS', Mage: 'MG', Marksman: 'MM', Support: 'SP', AR: 'AR', SMG: 'SMG', DMR: 'DMR', Sniper: 'SR', LMG: 'LMG', Shotgun: 'SG', Formasi: 'FM' };
   var TIER_N = { prime: 'Skuad Utama', plat: 'Platinum', emas: 'Emas', perak: 'Perak', gangsa: 'Gangsa' };
   var RICON = {
     JGL: '<path d="M5 19c8 0 14-6 14-14C11 5 5 11 5 19zM5 19l7-7"/>',
@@ -296,11 +297,14 @@
       '<div class="nm"><h4>' + esc(c.IGN) + '</h4><div class="ln"></div><span class="gm">' + esc(gs) + '</span>' +
       '<div class="gp">' + esc(kump) + '</div><div class="tg">' + esc(TIER_N[t].toUpperCase()) + ' · ' + esc(c.skor || 0) + '</div></div></div>';
     var stats = [[c.kda, STAT_AB[c.Divisyen] || 'KDA'], [c.winRate, 'WIN'], [c.hadir, 'HDR'], [c.main, 'MAIN'], [c.mvp, 'MVP'], [c.xp, 'XP']];
-    var rows = [['ID game', c.GameID || '—'], ['Role', c.Role || '—'], ['Rank', c.RankTertinggi || '—'], [L.hero, (c.heroUtama || []).slice(0, 2).join(', ') || '—'],
+    var hk = c.heroKump || [];
+    var heroes = (c.heroUtama || []).slice(0, 2).map(function (h, i) { var g = hk[i] || ''; return '<span class="hb h-' + esc(String(g).toLowerCase().replace(/[^a-z]/g, '') || 'x') + '"><i>' + esc(HGRP_AB[g] || (g ? g.slice(0, 2).toUpperCase() : '★')) + '</i><b>' + esc(h) + '</b></span>'; }).join('');
+    var rows = [['ID game', c.GameID || '—'], ['Role', c.Role || '—'], ['Rank', c.RankTertinggi || '—'],
       ['Status', c.utama ? 'Skuad Utama' : (c.layak === false ? 'Disekat' : 'Aktif')]];
     var back = '<div class="pc-f pc-b"><i class="pnl"></i><div class="ph">' + (c.foto ? '<img data-thumb="' + esc(c.foto) + '" alt="">' : '') + '<span class="ini">' + esc(ini) + '</span></div>' +
       '<div class="bk"><div class="fn">' + esc(c.NamaPenuh || '—') + '</div><div class="ig">' + esc(c.IGN) + (c.level ? ' · ' + esc(c.level) : '') + '</div>' +
       '<div class="st">' + stats.map(function (x) { return '<div><b>' + esc(x[0] || 0) + '</b><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="hbs"><span class="hbl">' + esc(L.hero) + ' kegemaran</span>' + (heroes || '<span class="hbn">Belum ada rekod scrim</span>') + '</div>' +
       '<div class="dl">' + rows.map(function (x) { return '<div><span>' + esc(x[0]) + '</span><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div></div></div>';
     return '<div class="pc-wrap"><div class="pc t-' + t + '" style="--w:' + w + 'px" tabindex="0" role="button" aria-label="Kad pemain ' + esc(c.IGN) + ', tekan untuk flip">' +
       '<div class="pc-in">' + front + back + '</div></div>' + (below || '') + '</div>';
@@ -1555,7 +1559,7 @@
       var x = byId[id] || {}, c = sk[id] || {}, g = gOf[id];
       return pcard({ IGN: x.IGN || id, NamaPenuh: x.NamaPenuh, GameID: x.GameID, Role: x.Role, RankTertinggi: x.RankTertinggi, Divisyen: div,
         kumpulan: g ? g.NamaPasukan : '', kod: g ? g.Kod : '', kapten: !!(g && g.Kapten === id), utama: inUtama(id), skor: c.skor || 0, kda: c.kda || 0,
-        winRate: c.winRate || 0, hadir: c.hadir || 0, xp: c.xp || 0, level: c.level || '', main: c.main || 0, mvp: c.mvp || 0, heroUtama: c.heroUtama || [],
+        winRate: c.winRate || 0, hadir: c.hadir || 0, xp: c.xp || 0, level: c.level || '', main: c.main || 0, mvp: c.mvp || 0, heroUtama: c.heroUtama || [], heroKump: c.heroKump || [],
         layak: c.layak !== false, foto: fotoOf(id) }, w || 170);
     }
     var bebas = ST.adm.students.filter(function (x) { return x.Status !== 'Alumni' && x.Divisyen === div && !inG[x.StudentID]; });
