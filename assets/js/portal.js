@@ -1258,7 +1258,7 @@
           '<td class="act"><button class="btn dark xs" data-edit="' + esc(s.StudentID) + '" title="Edit">' + ic('edit') + '</button> <button class="btn dark xs" data-reset="' + esc(s.StudentID) + '" title="Reset kata laluan">' + ic('key') + '</button> ' +
             (s.ProfilKunci === 'Ya' ? '<button class="btn dark xs" data-plock="' + esc(s.StudentID) + '" data-v="1" title="Profil dikunci. Klik untuk benarkan pelajar kemas kini sendiri">' + ic('lock') + ' Buka</button> '
               : s.ProfilKunci === 'Buka' ? '<button class="btn xs" data-plock="' + esc(s.StudentID) + '" data-v="0" title="Profil sedang dibuka untuk kemas kini. Klik untuk kunci semula">Dibuka · Kunci</button> '
-                : '<span class="chip" title="Pelajar belum isi & sahkan profil" style="font-size:10px">Belum isi</span> ') +
+                : '<span class="chip or" title="Sudah terbuka. Pelajar akan diminta isi & sahkan profil bila buka portal, kemudian dikunci automatik" style="font-size:10px">Terbuka · belum isi</span> ') +
             '<button class="btn dark xs" data-del="' + esc(s.StudentID) + '" title="Padam">' + ic('trash') + '</button></td></tr>';
       }).join('') : '<tr><td colspan="12"><div class="empty">Tiada ahli</div></td></tr>') + '</tbody></table></div>';
 
