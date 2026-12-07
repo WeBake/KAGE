@@ -486,7 +486,7 @@
         { k: 'RankTertinggi', l: 'Rank tertinggi', t: 'select', full: 1, o: [''].concat((CFG.GAMES[me.Divisyen] || CFG.GAMES.MLBB).ranks.slice().reverse()), hint: 'Kemas kini bila anda naik rank. Jujur ya, jurulatih akan semak dengan profil game anda.' }],
       extra: function () {
         return '<div class="full note small" style="margin-bottom:12px"><b>' + esc(gameName(me.Divisyen)) + '</b> · ID game: <b>' + esc(me.GameID || '-') + '</b> ' + ic('lock') +
-          '<br><span class="muted">ID game tidak boleh ditukar sendiri. Jika salah, hubungi guru penasihat.</span></div>';
+          '<br><span class="muted">ID game dan maklumat peribadi dikunci. Jika salah atau kosong, minta guru penasihat klik <b>Buka</b> pada profil anda (tab Pelajar), kemudian log masuk semula untuk kemas kini sendiri.</span></div>';
       },
       onSave: async function (v) {
         var done = [];
