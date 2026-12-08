@@ -244,6 +244,30 @@
         }).join('') + '</div></div>';
     }).join('') + '</div>' + (su.lebihan && su.lebihan.length ? '<p class="small muted">Menunggu giliran: ' + su.lebihan.map(function (a) { return esc(a.IGN); }).join(', ') + '</p>' : '');
   }
+  /* Kad "pasukan anda hari ini" untuk pelajar — ikut susunan yang dijana pengurus/superadmin */
+  function myTeamToday(withLink) {
+    var k = ST.d && ST.d.kehadiran; if (!k) return '';
+    var x = k.sesi.filter(function (z) { return z.susunan && z.susunan.pasukan && z.susunan.pasukan.length; })[0];
+    var link = withLink ? '<button class="btn sm" data-tab-go="latihan">' + ic('users') + ' Lihat semua pasukan</button>' : '';
+    if (!x) return '';
+    var su = x.susunan, tm = su.pasukan.filter(function (t) { return t.ahli.some(function (a) { return a.saya; }); })[0];
+    var hadir = x.Status === 'Hadir' || x.Status === 'Lewat';
+    if (tm) {
+      var me = tm.ahli.filter(function (a) { return a.saya; })[0];
+      var rakan = tm.ahli.filter(function (a) { return !a.saya; });
+      return '<div class="banner ok myteam" style="flex-wrap:wrap"><span class="ico">' + ic('users') + '</span><div style="flex:1 1 220px;min-width:0">' +
+        '<div class="small muted">Pasukan latihan hari ini · ' + esc(x.Tajuk) + '</div>' +
+        '<h4 style="margin:2px 0 4px;font-size:20px">' + esc(tm.nama) + '</h4>' +
+        '<div class="row" style="gap:6px;margin-bottom:6px"><span class="chip or">Role anda: ' + esc(me.Slot) + '</span>' +
+        (me.offRole ? '<span class="small muted">(role asal ' + esc(me.RoleAsal) + ')</span>' : '') + (me.pinjam ? '<span class="chip cyan">Dipinjam ke pasukan ini</span>' : '') + (me.kapten ? '<span class="chip gold">Anda kapten</span>' : '') + '</div>' +
+        (rakan.length ? '<div class="small">Rakan sepasukan:<br>' + rakan.map(function (a) { return '<span style="white-space:nowrap"><b>' + esc(a.IGN) + '</b> <span class="muted">(' + esc(a.Slot) + (a.kapten ? ', kapten' : '') + ')</span></span>'; }).join(' · ') + '</div>' : '') +
+        '</div>' + link + '</div>';
+    }
+    var tunggu = (su.lebihan || []).some(function (a) { return a.saya; });
+    if (tunggu) return '<div class="banner"><span class="ico">' + ic('clock') + '</span><div style="flex:1"><h4>Menunggu giliran · ' + esc(x.Tajuk) + '</h4><div class="small muted">Pasukan dah penuh buat masa ni. Tunggu arahan pengurus untuk masuk game seterusnya.</div></div>' + link + '</div>';
+    if (hadir) return '<div class="banner"><span class="ico">' + ic('users') + '</span><div style="flex:1"><h4>Pasukan dah disusun, nama anda belum ada</h4><div class="small muted">Anda daftar hadir selepas pasukan disusun. Minta pengurus tekan <b>Susun semula</b>.</div></div>' + link + '</div>';
+    return '';
+  }
   var JENIS_SESI = { 'Latihan game': ['cyan', 'Latihan game'], 'Latihan fizikal': ['green', 'Fizikal'], 'Mesyuarat': ['gold', 'Mesyuarat'] };
   function jenisSesi(j) { var x = JENIS_SESI[j] || JENIS_SESI['Latihan game']; return '<span class="chip ' + x[0] + '" style="font-size:10px;padding:1px 7px">' + esc(x[1]) + '</span>'; }
   function hadirChip(st) { return st ? '<span class="chip ' + (HADIR_CHIP[st] || '') + '">' + esc(st) + '</span>' : '<span class="chip">Belum</span>'; }
@@ -740,6 +764,7 @@
       tile('trophy', s.tourSelesai, 'Pertandingan', s.podium + ' kali podium') +
       '</div>' +
 
+      (myTeamToday(true) ? '<div style="margin-top:16px">' + myTeamToday(true) + '</div>' : '') +
       '<div style="margin-top:16px">' + eligibilityBanner(d.eligibility) + '</div>' + penaltyBanner(s.penalti) + disiplinBanner(d.disiplin) + feeBanner(d.yuran) +
 
       '<div class="grid g2" style="margin-top:16px">' +
@@ -798,7 +823,7 @@
       return '<div class="chip" style="padding:6px 12px;font-size:13px"><b>' + esc(j.Hari) + '</b>&nbsp;' + esc(j.Mula) + '–' + esc(j.Tamat) + ' · ' + esc(j.Tajuk) + '</div>';
     }).join('') + '</div></div>' : '';
     return '<div class="sec-title" style="margin-top:0"><h2>Kehadiran <small>' + (k.peratus === null ? 'Belum ada rekod' : 'Latihan game ' + k.peratus + '% · ' + k.hadir + '/' + k.jumlah + ' sesi') + '</small></h2></div>' +
-      '<div class="grid g3" style="margin-bottom:16px">' + jx('Latihan game', 'target', 'Latihan game', 'Dikira dalam skor prestasi') + jx('Latihan fizikal', 'flame', 'Latihan fizikal', 'Bonus XP') + jx('Mesyuarat', 'users', 'Mesyuarat kelab', 'Bonus XP') + '</div>' + jadHtml +
+      '<div class="grid g3" style="margin-bottom:16px">' + jx('Latihan game', 'target', 'Latihan game', 'Dikira dalam skor prestasi') + jx('Latihan fizikal', 'flame', 'Latihan fizikal', 'Bonus XP') + jx('Mesyuarat', 'users', 'Mesyuarat kelab', 'Bonus XP') + '</div>' + (myTeamToday(false) ? '<div style="margin-bottom:16px">' + myTeamToday(false) + '</div>' : '') + jadHtml +
       '<div class="grid g2">' +
       '<div class="card' + (open.length ? ' glow' : '') + '"><h3>Daftar hadir</h3>' +
       (open.length ? '<p class="small" style="margin-top:0">Sesi dibuka sekarang: <b>' + esc(open[0].Tajuk) + '</b>. Imbas QR di skrin guna kamera telefon, atau taip kod 6 huruf di bawah.</p>' : '<p class="small muted" style="margin-top:0">Tiada sesi dibuka sekarang. Bila latihan bermula, imbas QR di skrin jurulatih.</p>') +
@@ -812,7 +837,7 @@
       (function () {
         var today = k.sesi.filter(function (x) { return x.susunan && x.susunan.pasukan && x.susunan.pasukan.length; })[0];
         if (!today) return '';
-        return '<div class="sec-title"><h2>Pasukan latihan hari ini <small>' + esc(today.Tajuk) + ' · disusun ikut role ahli yang hadir</small></h2></div>' + teamCards(today.susunan, false);
+        return '<div class="sec-title" id="pasukan-hari-ini" style="scroll-margin-top:90px"><h2>Semua pasukan latihan hari ini <small>' + esc(today.Tajuk) + ' · disusun ikut role ahli yang hadir</small></h2></div>' + teamCards(today.susunan, false);
       })();
   }
 
@@ -1057,6 +1082,8 @@
       var t = e.target;
       var op = t.closest('[data-open]');
       if (op) { var im = op.querySelector('img'); lightbox(op.dataset.open, im ? im.alt : '', im && im.src.indexOf('data:') === 0 ? im.src : ''); return; }
+      var tg = t.closest('[data-tab-go]');
+      if (tg) { ST.tab = tg.dataset.tabGo; renderStudent(); var pl = document.getElementById('pasukan-hari-ini'); if (pl && pl.scrollIntoView) pl.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); return; }
       if (t.closest('[data-ign]')) return changeIGN();
       if (t.closest('[data-myprof]')) return myProfileView();
       var ka = t.closest('[data-kadd]');
