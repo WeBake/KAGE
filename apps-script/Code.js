@@ -185,17 +185,19 @@ var ACTIONS = {
 
 function apiHandle(body) {
   body = body || {};
-  _settingsCache = null; _mem = {}; _ver = null; _carut = null; _pelDiv = null;
+  _settingsCache = null; _mem = {}; _ver = null; _tv = null; _carut = null; _pelDiv = null;
   var def = ACTIONS[body.action];
   if (!def) throw new Error('Tindakan tidak sah');
   var session = null;
   if (def.roles) session = requireAuth_(body.token, def.roles, body.action);
   var lock = null;
   if (def.write) { lock = LockService.getScriptLock(); lock.waitLock(20000); }
+  var t0 = Date.now();
   try {
     return def.fn(body, session);
   } finally {
     if (lock) lock.releaseLock();
+    try { console.log(body.action + ' ' + (Date.now() - t0) + 'ms'); } catch (e) { /* abaikan */ }
   }
 }
 
@@ -214,6 +216,7 @@ function onOpen() {
     .addSeparator()
     .addItem('Aktifkan pembersihan data automatik (harian)', 'installPurgeTrigger')
     .addItem('Segarkan cache portal (lepas padam/susun baris manual)', 'refreshCacheMenu')
+    .addItem('Aktifkan pemanasan cache (portal lebih laju)', 'installWarmTrigger')
     .addToUi();
 }
 
@@ -325,25 +328,41 @@ function sh_(name) {
  *    menukar versi, jadi data lama tidak digunakan lagi.
  * Tulisan sentiasa baca terus dari Sheet (fresh) supaya nombor baris tepat. */
 var NO_CACHE = { Users: 1, Audit: 1, MediaThumb: 1 };
-var CACHE_TTL = 15 * 60, CHUNK = 30000; // 15 minit: had maksimum data lama jika baris dipadam/disusun terus dalam Sheet
-var _mem = {}, _ss = null, _ver = null;
+// Setiap tab ada nombor versi sendiri: tulisan pada satu tab (cth Pelajar) hanya membatalkan cache
+// tab itu, bukan semua tab. Ini elak setiap tulisan memaksa dashboard seterusnya membaca ~20 tab semula.
+// Versi global (data_ver) masih ditukar untuk edit manual dalam Sheet / menu Segarkan cache.
+var CACHE_TTL = 6 * 60 * 60, CHUNK = 30000;
+var _mem = {}, _ss = null, _ver = null, _tv = null;
 function ss_() { return _ss || (_ss = SpreadsheetApp.getActive()); }
-function cacheVer_() {
-  if (_ver) return _ver;
-  var c = CacheService.getScriptCache();
-  _ver = c.get('data_ver');
-  if (!_ver) { _ver = String(Date.now()); c.put('data_ver', _ver, CACHE_TTL); }
-  return _ver;
+function tableVers_() {
+  if (_tv) return _tv;
+  var c = CacheService.getScriptCache(), names = Object.keys(SHEETS);
+  var got = c.getAll(['data_ver'].concat(names.map(function (n) { return 'tv_' + n; })));
+  _tv = { _g: got.data_ver };
+  if (!_tv._g) { _tv._g = String(Date.now()); c.put('data_ver', _tv._g, CACHE_TTL); }
+  names.forEach(function (n) { _tv[n] = got['tv_' + n] || '0'; });
+  return _tv;
 }
-/** Panggil selepas data berubah. */
-function bumpCache_() {
-  _mem = {}; _carut = null;
-  _ver = String(Date.now()) + Math.floor(Math.random() * 1000);
-  try { CacheService.getScriptCache().put('data_ver', _ver, CACHE_TTL); } catch (e) { /* abaikan */ }
+function cacheVer_(name) { var v = tableVers_(); return v._g + '.' + (v[name] || '0'); }
+/** Panggil selepas data berubah. name = tab yang berubah; tanpa name = semua tab. */
+function bumpCache_(name) {
+  _carut = null;
+  var v = String(Date.now()) + Math.floor(Math.random() * 1000);
+  try {
+    if (name) {
+      delete _mem[name];
+      if (name === 'Pelajar') _pelDiv = null;
+      CacheService.getScriptCache().put('tv_' + name, v, CACHE_TTL);
+      if (_tv) _tv[name] = v;
+    } else {
+      _mem = {}; _tv = null;
+      CacheService.getScriptCache().put('data_ver', v, CACHE_TTL);
+    }
+  } catch (e) { /* abaikan */ }
 }
 function cacheGet_(name) {
   try {
-    var c = CacheService.getScriptCache(), base = 'tb_' + cacheVer_() + '_' + name;
+    var c = CacheService.getScriptCache(), base = 'tb_' + cacheVer_(name) + '_' + name;
     var n = Number(c.get(base));
     if (!n) return null;
     var keys = [];
@@ -355,7 +374,7 @@ function cacheGet_(name) {
 }
 function cachePut_(name, str) {
   try {
-    var base = 'tb_' + cacheVer_() + '_' + name, o = {}, n = Math.max(1, Math.ceil(str.length / CHUNK));
+    var base = 'tb_' + cacheVer_(name) + '_' + name, o = {}, n = Math.max(1, Math.ceil(str.length / CHUNK));
     for (var i = 0; i < n; i++) o[base + '_' + i] = str.slice(i * CHUNK, (i + 1) * CHUNK);
     var c = CacheService.getScriptCache();
     c.putAll(o, CACHE_TTL);
@@ -418,7 +437,7 @@ function upsert_(name, obj) {
   });
   if (row) t.s.getRange(row._row, 1, 1, vals.length).setValues([vals]);
   else t.s.appendRow(vals);
-  if (!NO_CACHE[name]) bumpCache_(); else delete _mem[name];
+  if (!NO_CACHE[name]) bumpCache_(name); else delete _mem[name];
 }
 
 function deleteWhere_(name, pred) {
@@ -427,7 +446,7 @@ function deleteWhere_(name, pred) {
   for (var i = t.rows.length - 1; i >= 0; i--) {
     if (pred(t.rows[i])) { t.s.deleteRow(t.rows[i]._row); n++; }
   }
-  if (n) { if (!NO_CACHE[name]) bumpCache_(); else delete _mem[name]; }
+  if (n) { if (!NO_CACHE[name]) bumpCache_(name); else delete _mem[name]; }
   return n;
 }
 
@@ -449,7 +468,7 @@ function today_() { return fmt_(new Date(), 'yyyy-MM-dd'); }
 function now_() { return fmt_(new Date(), 'yyyy-MM-dd HH:mm:ss'); }
 function newId_(prefix) { return prefix + Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase(); }
 function audit_(user, action, detail) {
-  sh_('Audit').appendRow([now_(), clean_(user), clean_(action), clean_(detail)]);
+  (ss_().getSheetByName('Audit') || sh_('Audit')).appendRow([now_(), clean_(user), clean_(action), clean_(detail)]);
 }
 function req_(v, label) { if (v === undefined || v === null || String(v).trim() === '') throw new Error(label + ' wajib diisi'); return String(v).trim(); }
 function oneOf_(v, list, label) { if (list.indexOf(v) < 0) throw new Error(label + ' tidak sah'); return v; }
@@ -1655,6 +1674,7 @@ function removeMedia_(m) {
   if (m.FileID) { try { DriveApp.getFileById(m.FileID).setTrashed(true); } catch (e) { /* abaikan */ } }
   deleteWhere_('Media', function (r) { return r.MediaID === m.MediaID; });
   deleteWhere_('MediaThumb', function (r) { return r.MediaID === m.MediaID; });
+  try { CacheService.getScriptCache().remove('th_' + m.MediaID); } catch (e) { /* abaikan */ }
 }
 
 function uploadMedia_(b, s) {
@@ -1717,8 +1737,16 @@ function deleteMedia_(b, s) {
 function mediaThumbs_(b) {
   var want = {};
   [].concat(b.ids || []).slice(0, 80).forEach(function (id) { want[String(id)] = 1; });
-  var out = {};
-  rows_('MediaThumb').forEach(function (r) { if (want[r.MediaID]) out[r.MediaID] = r.Data; });
+  // Setiap thumbnail dicache berasingan: elak baca seluruh tab MediaThumb (boleh beberapa MB) setiap kali
+  var ids = Object.keys(want), out = {}, c = CacheService.getScriptCache(), miss = [];
+  var got = {};
+  try { got = c.getAll(ids.map(function (id) { return 'th_' + id; })); } catch (e) { got = {}; }
+  ids.forEach(function (id) { if (got['th_' + id]) out[id] = got['th_' + id]; else miss.push(id); });
+  if (miss.length) {
+    var put = {};
+    rows_('MediaThumb').forEach(function (r) { if (want[r.MediaID] && !out[r.MediaID]) { out[r.MediaID] = r.Data; put['th_' + r.MediaID] = r.Data; } });
+    try { if (Object.keys(put).length) c.putAll(put, CACHE_TTL); } catch (e) { /* abaikan */ }
+  }
   return out;
 }
 
@@ -1941,7 +1969,7 @@ function importStudents_(b, s) {
   if (pRows.length) {
     ps.getRange(ps.getLastRow() + 1, 1, pRows.length, pHead.length).setValues(pRows);
     us.getRange(us.getLastRow() + 1, 1, uRows.length, uHead.length).setValues(uRows);
-    bumpCache_();
+    bumpCache_('Pelajar');
   }
   audit_(s.u, 'IMPORT_STUDENTS', pRows.length + ' berjaya, ' + (results.length - pRows.length) + ' gagal');
   return { dryRun: false, results: results, ok: pRows.length, gagal: results.length - pRows.length };
@@ -2292,7 +2320,7 @@ function saveScrim_(b, s) {
     var row = { SSID: newId_('X'), ScrimID: o.ScrimID, StudentID: r.StudentID, Pihak: r.Pihak, Hero: String(r.Hero || '').slice(0, 40), K: r.K, D: r.D, A: r.A, MVP: r.MVP === 'Ya' ? 'Ya' : 'Tidak' };
     return head.map(function (h) { return clean_(row[h] === undefined ? '' : row[h]); });
   });
-  if (out.length) { sh.getRange(sh.getLastRow() + 1, 1, out.length, head.length).setValues(out); bumpCache_(); }
+  if (out.length) { sh.getRange(sh.getLastRow() + 1, 1, out.length, head.length).setValues(out); bumpCache_('ScrimStat'); }
   audit_(s.u, 'SAVE_SCRIM', o.ScrimID + ' ' + o.PasukanA + ' ' + o.SkorA + '-' + o.SkorB + ' ' + o.PasukanB);
   return { ScrimID: o.ScrimID };
 }
@@ -2391,6 +2419,24 @@ function installPurgeTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'purgeExpiredData') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('purgeExpiredData').timeBased().everyDays(1).atHour(3).create();
   try { SpreadsheetApp.getUi().alert('Pembersihan data automatik aktif: setiap hari sekitar 3 pagi.'); } catch (e) { /* tiada UI */ }
+}
+
+/* ============================== PEMANASAN CACHE (pilihan) ==============================
+ * Trigger setiap 10 minit: isi semula cache tab yang tamat / dibatalkan dan cipta sesi jadual,
+ * supaya pelajar pertama yang buka portal tidak menunggu semua tab dibaca dari Sheet. */
+var WARM_TABLES = ['Pelajar', 'Latihan', 'Hantaran', 'Penyertaan', 'Pertandingan', 'Sekatan', 'Pasukan', 'Organisasi', 'Peperiksaan',
+  'Sesi', 'Kehadiran', 'Scrim', 'ScrimStat', 'Disiplin', 'Media', 'Tetapan', 'Jadual', 'Lineup', 'LaporanSesi', 'CadanganSkuad'];
+function keepWarm() {
+  _mem = {}; _tv = null; _settingsCache = null;
+  ensureScheduled_();
+  WARM_TABLES.forEach(function (n) { try { rows_(n); } catch (e) { /* abaikan */ } });
+}
+
+function installWarmTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'keepWarm') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('keepWarm').timeBased().everyMinutes(10).create();
+  keepWarm();
+  try { SpreadsheetApp.getUi().alert('Pemanasan cache aktif: setiap 10 minit. Portal sepatutnya lebih laju dibuka.'); } catch (e) { /* tiada UI */ }
 }
 
 /* ============================== SUSUNAN PASUKAN LATIHAN ==============================

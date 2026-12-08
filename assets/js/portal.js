@@ -1241,12 +1241,16 @@
       view.innerHTML = spinner();
       try { ST.full = await A.call('STUDENTS_FULL'); } catch (e) { view.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
     }
-    var q = (ST.pq || '').toLowerCase(), fd = ST.pd || '';
+    var q = (ST.pq || '').toLowerCase(), fd = ST.pd || '', fp = ST.pp || '';
+    function profSt(s) { return s.ProfilKunci === 'Ya' ? 'kunci' : s.ProfilKunci === 'Buka' ? 'buka' : 'belum'; }
+    var pc = { belum: 0, kunci: 0, buka: 0 };
+    ST.full.forEach(function (s) { if (s.Status !== 'Alumni') pc[profSt(s)]++; });
     var list = ST.full.filter(function (s) {
-      return (!fd || s.Divisyen === fd) && (!q || [s.StudentID, s.NamaPenuh, s.IGN, s.Kelas].join(' ').toLowerCase().indexOf(q) >= 0);
+      return (!fd || s.Divisyen === fd) && (!fp || (s.Status !== 'Alumni' && profSt(s) === fp)) && (!q || [s.StudentID, s.NamaPenuh, s.IGN, s.Kelas].join(' ').toLowerCase().indexOf(q) >= 0);
     });
     view.innerHTML = '<div class="toolbar"><div class="row"><input class="inp" id="pq" placeholder="Cari nama / IGN / ID / kelas" value="' + esc(ST.pq || '') + '">' +
-      '<select class="inp" id="pd" style="max-width:180px"><option value="">Semua divisyen</option>' + divOpts(false).map(function (o) { return '<option value="' + o[0] + '"' + (fd === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>' +
+      '<select class="inp" id="pd" style="max-width:180px"><option value="">Semua divisyen</option>' + divOpts(false).map(function (o) { return '<option value="' + o[0] + '"' + (fd === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' +
+      '<select class="inp" id="pp" style="max-width:220px"><option value="">Semua status profil</option>' + [['belum', 'Belum isi profil'], ['kunci', 'Profil dikunci'], ['buka', 'Profil dibuka (kemas kini)']].map(function (o) { return '<option value="' + o[0] + '"' + (fp === o[0] ? ' selected' : '') + '>' + esc(o[1]) + ' (' + pc[o[0]] + ')</option>'; }).join('') + '</select></div>' +
       '<div class="row"><button class="btn dark sm" data-act="promote" title="Akhir tahun">' + ic('chart') + ' Naik tingkatan</button><button class="btn dark sm" data-act="import">' + ic('upload') + ' Import pukal</button><button class="btn dark sm" data-act="csv">' + ic('down') + ' CSV</button><button class="btn sm" data-act="add">' + ic('plus') + ' Tambah ahli</button></div></div>' +
       '<p class="small muted" style="margin-top:-4px">' + ic('shield') + ' Data peribadi. Setiap kali senarai ini dibuka atau dieksport, ia direkod dalam log audit. IC disorok, klik untuk lihat.</p>' +
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Nama penuh</th><th>Div</th><th>IGN / ID game</th><th>Role · Rank</th><th>Ting. / Kelas</th><th>IC · Umur</th><th>Tel pelajar</th><th>Tel ibu bapa</th><th>Kebenaran</th><th>Status</th><th></th></tr></thead><tbody>' +
@@ -1264,6 +1268,7 @@
 
     view.querySelector('#pq').oninput = function (e) { ST.pq = e.target.value; clearTimeout(ST._pt); ST._pt = setTimeout(function () { aPelajar(view); view.querySelector('#pq').focus(); var el = view.querySelector('#pq'); el.setSelectionRange(el.value.length, el.value.length); }, 250); };
     view.querySelector('#pd').onchange = function (e) { ST.pd = e.target.value; aPelajar(view); };
+    view.querySelector('#pp').onchange = function (e) { ST.pp = e.target.value; aPelajar(view); };
     view.onclick = async function (e) {
       var t = e.target;
       var m = t.closest('[data-ic]');

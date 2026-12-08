@@ -250,7 +250,10 @@ Tahap: Rookie (0) → Elite (150) → Pro (400) → Legend (800) → Kage (1500)
 ## Kelajuan portal
 
 - **Cache pelayan:** data setiap tab Sheet disimpan dalam CacheService (dalam akaun Google kelab, tidak awam) selama 15 minit. Sebarang perubahan melalui portal atau edit terus dalam Sheet mengosongkan cache serta-merta.
-- Jika cikgu **padam atau susun baris** terus dalam Sheet, guna menu **KAGE → Segarkan cache portal** (atau tunggu 15 minit).
+- Jika cikgu **padam atau susun baris** terus dalam Sheet, guna menu **KAGE → Segarkan cache portal** (cache tamat sendiri selepas 6 jam).
+- Cache disimpan **ikut tab**: bila pelajar hantar borang profil, hanya tab Pelajar dibaca semula, bukan semua tab. Ini yang buat portal laju walaupun ramai pelajar guna serentak.
+- **Pemanasan cache (disyorkan):** menu **KAGE → Aktifkan pemanasan cache** pasang trigger setiap 10 minit yang baca semula semua tab ke cache. Pelajar pertama yang buka portal waktu pagi pun tak perlu tunggu lama. Kos: lebih kurang 144 larian sehari, jauh bawah had kuota Apps Script.
+- Nak tengok tindakan mana yang perlahan: Apps Script → **Executions** → klik larian `doPost` → log menunjukkan `NAMA_TINDAKAN 1234ms`.
 - **Paparan segera:** pelajar nampak dashboard terakhir serta-merta bila muat semula, sambil data terkini dimuat di belakang. Disimpan dalam sessionStorage tab itu sahaja dan dibuang bila log keluar.
 - Bacaan pertama selepas lama tiada pengguna masih boleh ambil 5–15 saat. Itu masa Google "bangunkan" Apps Script, bukan sistem KAGE.
 
