@@ -232,6 +232,20 @@
     if (x.Divisyen === 'PUBG') return esc(x.PasukanA) + ' <span style="color:var(--ort)">#' + esc(x.Kedudukan) + (x.JumlahPasukan ? '/' + esc(x.JumlahPasukan) : '') + '</span>' + (String(x.Kedudukan) === '1' ? ' <span class="chip gold">' + ic('trophy') + ' Chicken dinner</span>' : '');
     return esc(x.PasukanA) + ' <span style="color:var(--ort)">' + esc(x.SkorA) + '–' + esc(x.SkorB) + '</span> ' + esc(x.PasukanB);
   }
+  /* Nama pendek daripada NamaPenuh: buang BIN/BINTI dan ke atas, buang Muhammad/Nur/Siti di depan */
+  var NP_BUANG = /^(MUHAMMAD|MUHAMMED|MUHAMAD|MUHD|MOHD|MOHAMAD|MOHAMMAD|MOHAMED|MOHAMMED|MOHD\.|MD|M\.|AHMAD|NUR|NURUL|NOR|NORUL|SITI)$/;
+  var NP_DUA = /^(ABDUL|ABD|ABDUL\.|WAN|NIK|MEGAT|SYED|SHARIFAH|SHARIFF|TENGKU|ENGKU|TUAN|CHE|AWANG|DAYANG|RAJA|MIOR|PUTERA|PUTERI|AINUL|NUN)$/;
+  function shortName(nama) {
+    var w = String(nama || '').toUpperCase().replace(/\s+(BIN|BINTI|BINTE|BTE|BT|B\.|BT\.|A\/L|A\/P)(\s.*)?$/, '').split(/\s+/).filter(Boolean);
+    while (w.length > 1 && NP_BUANG.test(w[0])) w.shift();
+    var out = w.slice(0, 1);
+    if (w.length > 1 && NP_DUA.test(w[0])) { var r = w.slice(1); while (r.length > 1 && NP_BUANG.test(r[0])) r.shift(); out = [w[0], r[0]]; }
+    return out.map(function (x) { return x.charAt(0) + x.slice(1).toLowerCase(); }).join(' ');
+  }
+  function studentName(id) {
+    var s = ST.adm && id ? (ST.adm.students || []).filter(function (x) { return x.StudentID === id; })[0] : null;
+    return s && s.NamaPenuh ? s.NamaPenuh : '';
+  }
   function teamCards(su, mineOnly) {
     if (!su || !su.pasukan || !su.pasukan.length) return '';
     return '<div class="grid g2">' + su.pasukan.filter(function (t) { return !mineOnly || t.ahli.some(function (a) { return a.saya; }); }).map(function (t) {
@@ -240,9 +254,10 @@
         '<div class="row between"><h3 style="margin:0">' + esc(t.nama) + '</h3>' + (mine ? '<span class="chip or">Pasukan anda</span>' : (t.xp !== undefined ? '<span class="small muted">' + esc(t.xp) + ' XP</span>' : '')) + '</div>' +
         (t.kosong && t.kosong.length ? '<div class="small" style="color:var(--red)">Role kosong: ' + esc(t.kosong.join(', ')) + '</div>' : '') +
         t.ahli.map(function (a) {
-          return '<div class="member' + (a.saya ? ' me' : '') + '"><span><b>' + esc(a.IGN) + '</b>' + (a.kapten ? ' <span class="chip gold" style="padding:1px 7px;font-size:10px">KAPTEN</span>' : '') + (a.pinjam ? ' <span class="chip cyan" style="padding:1px 7px;font-size:10px" title="Dipinjam dari kumpulan lain kerana kumpulan ini kurang orang">PINJAM</span>' : '') + '</span><span class="row" style="gap:6px"><span class="chip' + (a.offRole ? ' or' : '') + '">' + esc(a.Slot) + '</span>' + (a.offRole ? '<span class="small muted" title="Role asal">(' + esc(a.RoleAsal) + ')</span>' : '') + '</span></div>';
+          var nf = studentName(a.StudentID);
+          return '<div class="member' + (a.saya ? ' me' : '') + '"><span><b>' + esc(a.IGN) + '</b>' + (nf ? ' <span class="small muted" title="' + esc(nf) + '">· ' + esc(shortName(nf)) + '</span>' : '') + (a.kapten ? ' <span class="chip gold" style="padding:1px 7px;font-size:10px">KAPTEN</span>' : '') + (a.pinjam ? ' <span class="chip cyan" style="padding:1px 7px;font-size:10px" title="Dipinjam dari kumpulan lain kerana kumpulan ini kurang orang">PINJAM</span>' : '') + '</span><span class="row" style="gap:6px"><span class="chip' + (a.offRole ? ' or' : '') + '">' + esc(a.Slot) + '</span>' + (a.offRole ? '<span class="small muted" title="Role asal">(' + esc(a.RoleAsal) + ')</span>' : '') + '</span></div>';
         }).join('') + '</div></div>';
-    }).join('') + '</div>' + (su.lebihan && su.lebihan.length ? '<p class="small muted">Menunggu giliran: ' + su.lebihan.map(function (a) { return esc(a.IGN); }).join(', ') + '</p>' : '');
+    }).join('') + '</div>' + (su.lebihan && su.lebihan.length ? '<p class="small muted">Menunggu giliran: ' + su.lebihan.map(function (a) { var nf = studentName(a.StudentID); return esc(a.IGN) + (nf ? ' (' + esc(shortName(nf)) + ')' : ''); }).join(', ') + '</p>' : '');
   }
   /* Kad "pasukan anda hari ini" untuk pelajar — ikut susunan yang dijana pengurus/superadmin */
   function myTeamToday(withLink) {
