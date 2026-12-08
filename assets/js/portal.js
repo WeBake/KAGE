@@ -366,6 +366,54 @@
   document.addEventListener('keydown', flipCard);
 
   // Muat thumbnail (foto pemain & galeri) secara lazy, cache dalam memori sesi sahaja
+  /* ---------- Navigasi: tab desktop + bar bawah & menu untuk telefon ---------- */
+  function navHtml(tabs) {
+    var cur = tabs.filter(function (t) { return t[0] === ST.tab; })[0] || tabs[0];
+    var quick = tabs.slice(0, 3);
+    if (quick.indexOf(cur) < 0) quick.push(cur); else if (tabs[3]) quick.push(tabs[3]);
+    var lain = tabs.filter(function (t) { return quick.indexOf(t) < 0; });
+    var lainCnt = lain.reduce(function (a, t) { return a + (+t[3] || 0); }, 0);
+    function cnt(n) { return n ? '<span class="cnt">' + n + '</span>' : ''; }
+    return '<nav class="tabs">' + tabs.map(function (t) {
+      return '<button data-tab="' + t[0] + '" class="' + (ST.tab === t[0] ? 'on' : '') + '">' + ic(t[2]) + esc(t[1]) + cnt(t[3]) + '</button>';
+    }).join('') + '</nav>' +
+      '<nav class="bnav" aria-label="Navigasi utama">' + quick.map(function (t) {
+        return '<button data-tab="' + t[0] + '" class="' + (ST.tab === t[0] ? 'on' : '') + '">' + ic(t[2]) + '<span>' + esc(t[1]) + '</span>' + cnt(t[3]) + '</button>';
+      }).join('') + (lain.length ? '<button data-bmenu>' + ic('list') + '<span>Menu</span>' + cnt(lainCnt) + '</button>' : '') + '</nav>' +
+      '<div class="bsheet hide" data-bsheet><div class="bsheet-in"><div class="row between" style="margin-bottom:10px"><b class="bsheet-t">Semua menu</b><button class="btn dark xs" data-bclose aria-label="Tutup">' + ic('x') + '</button></div><div class="bgrid">' +
+      tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (ST.tab === t[0] ? 'on' : '') + '">' + ic(t[2]) + '<span>' + esc(t[1]) + '</span>' + cnt(t[3]) + '</button>'; }).join('') + '</div></div></div>';
+  }
+  function bindNav(rerender) {
+    var sheet = root.querySelector('[data-bsheet]');
+    root.querySelectorAll('.tabs, .bnav, [data-bsheet]').forEach(function (n) {
+      n.onclick = function (e) {
+        if (e.target.closest('[data-bmenu]')) { sheet.classList.remove('hide'); return; }
+        if (e.target.closest('[data-bclose]') || e.target === sheet) { sheet.classList.add('hide'); return; }
+        var b = e.target.closest('[data-tab]');
+        if (b) { ST.tab = b.dataset.tab; rerender(); window.scrollTo(0, 0); }
+      };
+    });
+    var onTab = root.querySelector('.tabs .on'); if (onTab && onTab.scrollIntoView && window.innerWidth > 720) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  /* Jadual jadi kad di telefon: label setiap sel ikut tajuk lajur */
+  function labelTables(el) {
+    (el || document).querySelectorAll('table.tbl').forEach(function (t) {
+      var th = t.querySelectorAll('thead th');
+      if (!th.length) return;
+      var lb = Array.prototype.map.call(th, function (h) { return h.textContent.trim(); });
+      t.classList.add('tcards');
+      t.querySelectorAll('tbody tr').forEach(function (tr) {
+        Array.prototype.forEach.call(tr.children, function (td, i) { if (!td.hasAttribute('data-l')) td.setAttribute('data-l', td.colSpan > 1 ? '' : (lb[i] || '')); });
+      });
+    });
+  }
+  if (window.MutationObserver) {
+    var _lt = 0;
+    new MutationObserver(function () { if (_lt) return; _lt = requestAnimationFrame(function () { _lt = 0; labelTables(document); }); })
+      .observe(document.body, { childList: true, subtree: true });
+  }
+
   async function hydrate(el) {
     if (!el) return;
     var nodes = Array.prototype.slice.call(el.querySelectorAll('[data-foto],[data-thumb]'));
@@ -658,16 +706,10 @@
     var openT = d.tournaments.filter(function (t) { return t.bolehDaftar && !t.myStatus; }).length;
     var hadirKini = d.kehadiran.sesi.filter(function (x) { return x.terbuka && !x.Status; }).length;
     var tabs = [['utama', 'Utama', 'home'], ['latihan', 'Latihan', 'target', pendingL + hadirKini], ['pertandingan', 'Pertandingan', 'trophy', openT], ['pasukan', 'Pasukan', 'users'], ['scrim', 'Scrim', 'sword'], ['ranking', 'Ranking', 'chart'], ['galeri', 'Galeri', 'image'], ['kage', 'KAGE', 'flag']];
-    root.innerHTML = '<div class="wrap"><nav class="tabs">' + tabs.map(function (t) {
-      return '<button data-tab="' + t[0] + '" class="' + (ST.tab === t[0] ? 'on' : '') + '">' + ic(t[2]) + esc(t[1]) + (t[3] ? '<span class="cnt">' + t[3] + '</span>' : '') + '</button>';
-    }).join('') + '</nav><main class="app" id="view"></main></div>' +
+    root.innerHTML = '<div class="wrap">' + navHtml(tabs) + '<main class="app" id="view"></main></div>' +
       '<button class="fab" type="button" data-fb title="Cadangan atau laporkan masalah portal">' + ic('chat') + '<span>Maklum balas</span></button>';
-    root.querySelector('.tabs').onclick = function (e) {
-      var b = e.target.closest('[data-tab]');
-      if (b) { ST.tab = b.dataset.tab; renderStudent(); window.scrollTo(0, 0); }
-    };
+    bindNav(renderStudent);
     root.querySelector('[data-fb]').onclick = feedbackModal;
-    var onTab = root.querySelector('.tabs .on'); if (onTab && onTab.scrollIntoView) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     var view = document.getElementById('view');
     view.innerHTML = ({ utama: sUtama, latihan: sLatihan, pertandingan: sPertandingan, pasukan: sPasukan, scrim: sScrim, ranking: sRanking, galeri: sGaleri, kage: sKage }[ST.tab])();
     bindStudent(view);
@@ -1195,14 +1237,8 @@
     tabs.push(['pertandingan', 'Pertandingan', 'trophy', pendMinat], ['latihan', 'Latihan', 'target', pendSS], ['kehadiran', 'Kehadiran', 'cal'], ['laporan', 'Laporan latihan', 'list', a.laporanBelum || 0], ['disiplin', 'Disiplin', 'alert'], ['scrim', 'Scrim', 'sword'], ['maklumbalas', 'Maklum balas', 'chat', (ST.adm.fbBaru || 0)], ['pasukan', 'Pasukan', 'users', a.cadanganBaru || 0], ['sekatan', 'Sekatan', 'lock'], ['organisasi', 'Organisasi', 'flag'], ['galeri', 'Galeri', 'image']);
     if (scopeDiv()) tabs = tabs.filter(function (t) { return t[0] !== 'organisasi'; });
     if (isSuper()) tabs.push(['kewangan', 'Kewangan', 'chart'], ['akademik', 'Akademik', 'chart'], ['tetapan', 'Tetapan', 'edit'], ['pdpa', 'Data & PDPA', 'shield'], ['pengguna', 'Pengguna', 'key'], ['audit', 'Audit', 'list']);
-    root.innerHTML = '<div class="wrap"><nav class="tabs">' + tabs.map(function (t) {
-      return '<button data-tab="' + t[0] + '" class="' + (ST.tab === t[0] ? 'on' : '') + '">' + ic(t[2]) + esc(t[1]) + (t[3] ? '<span class="cnt">' + t[3] + '</span>' : '') + '</button>';
-    }).join('') + '</nav><main class="app" id="view"></main></div>';
-    root.querySelector('.tabs').onclick = function (e) {
-      var b = e.target.closest('[data-tab]');
-      if (b) { ST.tab = b.dataset.tab; renderAdmin(); }
-    };
-    var onTab = root.querySelector('.tabs .on'); if (onTab && onTab.scrollIntoView) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    root.innerHTML = '<div class="wrap">' + navHtml(tabs) + '<main class="app" id="view"></main></div>';
+    bindNav(renderAdmin);
     var view = document.getElementById('view');
     var fn = { ringkasan: aRingkasan, pelajar: aPelajar, pertandingan: aPertandingan, latihan: aLatihan, pasukan: aPasukan, sekatan: aEntity, organisasi: aEntity, akademik: aAkademik, permohonan: aPermohonan, kehadiran: aKehadiran, laporan: aLaporan, disiplin: aDisiplin, maklumbalas: aMaklumBalas, scrim: aScrim, pdpa: aPdpa, kewangan: aKewangan, tetapan: aTetapan, galeri: aGaleri, pengguna: aPengguna, audit: aAudit }[ST.tab];
     Promise.resolve(fn(view)).then(function () { hydrate(view); });
