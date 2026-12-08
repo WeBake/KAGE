@@ -1054,7 +1054,7 @@
         return '<tr class="' + (r.me ? 'me' : '') + '"><td class="pos">' + (i + 1) + '</td><td style="width:52px">' + avatar(r.Divisyen, r.IGN, r.foto, 42) + '</td><td><b>' + esc(r.IGN) + '</b>' + (r.me ? ' <span class="chip or">Anda</span>' : '') + '<div class="small muted">' + glogo(r.Divisyen, 'c') + ' · ' + esc(r.Role) + '</div></td><td class="small">' + (r.streak ? '<span style="color:var(--ort)">' + ic('flame') + ' ' + esc(r.streak) + '</span>' : '') + '</td><td><span class="chip">' + esc(r.level) + '</span></td><td class="xp">' + esc(r.xp) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div class="grid g2" style="margin-top:16px"><div class="card"><h3>Cara kumpul XP</h3><dl class="kv">' +
-      '<dt>Latihan lulus</dt><dd>+5 hingga +15 XP (ikut latihan)</dd><dt>Sertai pertandingan</dt><dd>+20 XP</dd><dt>Juara</dt><dd>+100 XP</dd><dt>Naib johan</dt><dd>+75 XP</dd><dt>Tempat ketiga</dt><dd>+60 XP</dd><dt>Tempat keempat</dt><dd>+45 XP</dd><dt>Top 8</dt><dd>+30 XP</dd></dl></div>' +
+      '<dt>Latihan lulus</dt><dd>+5 hingga +15 XP (ikut latihan)</dd>' + (d.xpLaporan ? '<dt>Menonjol masa latihan</dt><dd>+' + esc(d.xpLaporan.menonjol) + ' XP</dd><dt>MVP pasukan menang (latihan)</dt><dd>+' + esc(d.xpLaporan.mvp) + ' XP</dd>' : '') + '<dt>Sertai pertandingan</dt><dd>+20 XP</dd><dt>Juara</dt><dd>+100 XP</dd><dt>Naib johan</dt><dd>+75 XP</dd><dt>Tempat ketiga</dt><dd>+60 XP</dd><dt>Tempat keempat</dt><dd>+45 XP</dd><dt>Top 8</dt><dd>+30 XP</dd></dl></div>' +
       '<div class="card"><h3>Tahap ninja</h3>' + d.levels.map(function (l) {
         var on = d.stats.xp >= l.min;
         return '<div class="member"><b style="' + (on ? 'color:var(--ort)' : '') + '">' + esc(l.n) + '</b><span class="small muted">' + l.min + ' XP' + (on ? ' ' + ic('check') : '') + '</span></div>';
@@ -2414,6 +2414,7 @@
   }
 
   /* ---------- Laporan latihan ---------- */
+  function xpL(k) { var v = ST.adm && ST.adm.xpLaporan; return v && v[k] !== undefined ? v[k] : 5; }
   async function reportForm(x, after) {
     var r, rep;
     try { r = await A.call('SESSION_ROSTER', { id: x.SesiID }); rep = (await A.call('REPORTS')).filter(function (y) { return y.SesiID === x.SesiID; })[0]; }
@@ -2421,10 +2422,11 @@
     var hadir = r.rows.filter(function (p) { return p.Status === 'Hadir' || p.Status === 'Lewat'; });
     openForm({
       title: 'Laporan · ' + x.Tajuk + ' (' + fmtD(x.Tarikh) + ')', wide: true,
-      data: rep ? { Fokus: rep.Fokus, Menonjol: rep.Menonjol, Kelemahan: rep.Kelemahan, Tindakan: rep.Tindakan, Catatan: rep.Catatan } : {},
+      data: rep ? { Fokus: rep.Fokus, Menonjol: rep.Menonjol, MVP: rep.MVP, Kelemahan: rep.Kelemahan, Tindakan: rep.Tindakan, Catatan: rep.Catatan } : {},
       fields: [
         { k: 'Fokus', l: 'Apa yang dilatih hari ini', t: 'textarea', req: 1, full: 1, ph: 'cth: Rotasi awal, kawalan turtle minit 2–4, draft lawan tank berat' },
-        { k: 'Menonjol', l: 'Pemain menonjol (dari yang hadir)', t: 'checks', full: 1, o: hadir.map(function (p) { return [p.StudentID, p.IGN]; }), hint: hadir.length ? hadir.length + ' orang hadir. Ambil kehadiran dahulu kalau senarai kosong.' : 'Belum ada kehadiran direkod untuk sesi ini.' },
+        { k: 'Menonjol', l: 'Pemain menonjol (dari yang hadir)', t: 'checks', full: 1, o: hadir.map(function (p) { return [p.StudentID, p.IGN]; }), hint: (hadir.length ? hadir.length + ' orang hadir. ' : 'Belum ada kehadiran direkod untuk sesi ini. ') + 'Setiap pemain menonjol dapat +' + xpL('menonjol') + ' XP.' },
+        { k: 'MVP', l: 'MVP pasukan yang menang', t: 'checks', full: 1, o: hadir.map(function (p) { return [p.StudentID, p.IGN]; }), hint: 'Pilih MVP bagi setiap game yang dimenangi (maksimum 6). Setiap MVP dapat +' + xpL('mvp') + ' XP. Boleh ditanda sekali dengan menonjol, XP dicampur.' },
         { k: 'Kelemahan', l: 'Kelemahan pasukan', t: 'textarea', full: 1, ph: 'cth: Komunikasi lambat masa team fight' },
         { k: 'Tindakan', l: 'Tindakan seterusnya', t: 'textarea', full: 1, ph: 'cth: Drill panggilan rotasi 15 minit minggu depan' },
         { k: 'Catatan', l: 'Catatan lain (pilihan)', full: 1 }
@@ -2456,6 +2458,7 @@
             return '<div class="card"><div class="row between"><div><b>' + esc(r.Tajuk) + '</b> ' + (r.Jenis ? jenisSesi(r.Jenis) : '') + '<div class="small muted">' + esc(fmtD(r.Tarikh)) + ' · ' + esc(gameName(r.Divisyen)) + ' · ' + esc(r.hadir) + ' hadir · oleh ' + esc(r.DitulisOleh) + '</div></div>' +
               (!scopeDiv() || r.Divisyen === scopeDiv() ? '<button class="btn dark xs" data-lap="' + esc(r.SesiID) + '">' + ic('edit') + '</button>' : '') + '</div>' +
               block('Fokus', r.Fokus) + (r.menonjol.length ? '<div style="margin-top:6px"><div class="small muted" style="text-transform:uppercase;letter-spacing:.06em;font-size:10px">Menonjol</div>' + r.menonjol.map(function (m) { return '<span class="chip or" style="margin:2px 4px 0 0">' + ic('star') + ' ' + esc(m.IGN) + '</span>'; }).join('') + '</div>' : '') +
+              (r.mvp && r.mvp.length ? '<div style="margin-top:6px"><div class="small muted" style="text-transform:uppercase;letter-spacing:.06em;font-size:10px">MVP pasukan menang</div>' + r.mvp.map(function (m) { return '<span class="chip gold" style="margin:2px 4px 0 0">' + ic('trophy') + ' ' + esc(m.IGN) + '</span>'; }).join('') + '</div>' : '') +
               block('Kelemahan', r.Kelemahan) + block('Tindakan seterusnya', r.Tindakan) + block('Catatan', r.Catatan) + '</div>';
           }).join('') + '</div>';
       }).join('') : '<div class="empty">Belum ada laporan. Klik <b>Laporan</b> pada sesi dalam tab Kehadiran selepas latihan.</div>');
@@ -2851,6 +2854,8 @@
         { k: 'NAMA_SKUAD_UTAMA', l: 'Nama Skuad Utama' }, { k: 'LIGA_MULA', l: 'Liga musim ini bermula', t: 'date', hint: 'Kosong = 1 Januari tahun semasa' }]],
       ['Disiplin', 'Rekod mencarut ketika bermain. Lebih daripada had dalam tahun semasa = disekat daripada pertandingan.', [
         { k: 'DISIPLIN_XP', l: 'XP ditolak setiap kesalahan', t: 'number' }, { k: 'DISIPLIN_HAD', l: 'Had mencarut setahun', t: 'number', hint: 'Disekat bila melebihi nilai ini' }]],
+      ['XP laporan latihan', 'Bonus XP bila pengurus tanda pemain dalam laporan selepas sesi. Ubah nilai di sini berkuat kuasa untuk semua laporan, termasuk yang lama.', [
+        { k: 'XP_MENONJOL', l: 'XP pemain menonjol', t: 'number' }, { k: 'XP_MVP_LATIHAN', l: 'XP MVP pasukan menang', t: 'number' }]],
       ['Senarai pilihan scrim', 'Pilihan dropdown dalam borang scrim. Satu baris = satu kumpulan, format "Kumpulan: nama, nama, nama". Tambah hero baharu di sini bila dilancarkan.', [
         { k: 'SENARAI_MLBB', l: 'Hero MLBB (ikut role)', t: 'textarea', full: 1 }, { k: 'SENARAI_PUBG', l: 'Senjata PUBG (ikut jenis)', t: 'textarea', full: 1 }, { k: 'SENARAI_EFOOTBALL', l: 'Formasi eFootball', t: 'textarea', full: 1 }]],
       ['Sijil', 'Nama & jawatan pada sijil penyertaan/pencapaian.', [{ k: 'SIJIL_PENANDATANGAN', l: 'Penandatangan' }, { k: 'SIJIL_JAWATAN', l: 'Jawatan' }]],

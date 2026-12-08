@@ -141,6 +141,7 @@ Tab **Pertandingan** → **Peserta**: lajur **Kapten**, pilih seorang bagi setia
 - Edit jadual: sesi auto akan datang yang belum ada kehadiran dicipta semula ikut masa baharu. Rekod lepas tidak disentuh.
 - Pelajar nampak jadual tetap dalam tab Latihan.
 - **Laporan latihan**: selepas sesi, klik **Laporan** pada sesi itu (tab Kehadiran) atau tab **Laporan latihan**. Isi apa yang dilatih, pemain menonjol (dari senarai yang hadir sahaja), kelemahan pasukan dan tindakan seterusnya. Guru penasihat baca ringkasan ikut minggu. Ringkasan admin tunjuk berapa sesi 2 minggu lepas belum ada laporan.
+- **XP dari laporan**: setiap pemain menonjol dapat **+5 XP**, dan setiap MVP pasukan yang menang (pilih dalam medan "MVP pasukan yang menang", maksimum 6) dapat **+5 XP**. Kedua-duanya boleh ditanda pada orang sama (XP dicampur). Nilai boleh diubah di **Tetapan → XP laporan latihan**; XP dikira semula setiap kali, jadi buang tanda = XP ditarik balik, dan sesi yang dipadam tidak beri bonus.
 
 ## Pengurus ikut divisyen
 
